@@ -22,6 +22,7 @@ import {
   PackageCheck,
   Mail,
   MessageCircle,
+  Globe,
   LogIn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -100,6 +101,15 @@ export default function LandingPage() {
               >
                 <Mail className="h-4 w-4" />
                 gnexusolution@outlook.com
+              </a>
+              <a
+                href="https://gnexussolution.com.nr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-6 py-3 rounded-lg transition-colors text-sm border border-white/20"
+              >
+                <Globe className="h-4 w-4" />
+                gnexussolution.com.nr
               </a>
             </div>
           </div>
@@ -257,6 +267,15 @@ export default function LandingPage() {
 
           {/* Center: contact links */}
           <div className="flex flex-col gap-3">
+            <a
+              href="https://gnexussolution.com.nr"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 text-gray-200 hover:text-amber-400 transition-colors text-sm"
+            >
+              <Globe className="h-4 w-4 text-amber-400 flex-shrink-0" />
+              gnexussolution.com.nr
+            </a>
             <a
               href="mailto:gnexusolution@outlook.com"
               className="flex items-center gap-3 text-gray-200 hover:text-amber-400 transition-colors text-sm"
