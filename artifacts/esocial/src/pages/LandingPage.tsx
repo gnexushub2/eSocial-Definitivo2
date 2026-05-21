@@ -102,15 +102,6 @@ export default function LandingPage() {
                 <Mail className="h-4 w-4" />
                 gnexusolution@outlook.com
               </a>
-              <a
-                href="https://gnexussolution.com.br"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-6 py-3 rounded-lg transition-colors text-sm border border-white/20"
-              >
-                <Globe className="h-4 w-4" />
-                gnexussolution.com.br
-              </a>
             </div>
           </div>
 
