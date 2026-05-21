@@ -145,7 +145,7 @@ interface D25 {
   bcBases: BcBase[];
 }
 type CpRow = { perRef: string; vrBcCP: string; vrCPSeg: string; vrCPEmp: string; vrCPSat: string };
-type TribRow = { perRef: string; vrBcCP: string; codReceita: string; valor: string };
+type TribRow = { perRef: string; vrBcCP: string; vrBcCPDec: string; codReceita: string; valor: string };
 interface D25o1 {
   indRetif: string; nrRec: string; procEmi: string; verProc: string;
   tpInsc: string; nrInsc: string; nrProc: string;
@@ -792,7 +792,20 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
       };
 
       const iPerRef     = col("Mês pagamento", "Mes pagamento", "mespagamento", "mes", "periodo", "competencia");
-      const iVrBcCP     = col("Valor Base Calculo Contribuição Previdenciaria sobre Remuneração", "Valor Base Calculo", "valorbcalculo", "basecalculo", "vrBcCP", "base");
+      const iVrBcCP     = col(
+        "Valor Base Calculo Contribuição Previdenciaria sobre Remuneração",
+        "Base de calculo da contribuicao previdenciaria mensal",
+        "Base de calculo mensal",
+        "Valor Base Calculo", "valorbcalculo", "basecalculo", "vrBcCP", "basemensal",
+      );
+      const iVrBcCPDec  = col(
+        "Base de calculo da contribuicao previdenciaria de 13 salario",
+        "Base de calculo do 13 salario",
+        "Base calculo 13 salario",
+        "Base 13 salario",
+        "Valor Base Calculo 13",
+        "vrBcCPDec", "bcCPDec", "base13", "bc13dec",
+      );
       const iCodReceita = col("Código de receita", "Codigo de receita", "codreceita", "codigoreceita", "codigo");
       const iValor      = col("Valor", "valor", "vrcontribuicao");
 
@@ -815,6 +828,7 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
         newTribs.push({
           perRef:     toYYYYMM(raw),
           vrBcCP:     g(row, iVrBcCP),
+          vrBcCPDec:  g(row, iVrBcCPDec),
           codReceita: g(row, iCodReceita),
           valor:      g(row, iValor),
         });
@@ -845,11 +859,16 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
   const parseFlt2 = (s: string) => parseFloat(String(s).replace(",", ".")) || 0;
   const tribList: TribRow[] = d25o1.tributacoes ?? [];
   const mesesOrdenados = [...new Set(tribList.map(r => r.perRef))].sort();
-  const porMes = mesesOrdenados.map(mes => ({
-    mes,
-    linhas: tribList.filter(r => r.perRef === mes),
-    subtotal: tribList.filter(r => r.perRef === mes).reduce((s, r) => s + parseFlt2(r.valor), 0),
-  }));
+  const porMes = mesesOrdenados.map(mes => {
+    const linhas = tribList.filter(r => r.perRef === mes);
+    return {
+      mes,
+      linhas,
+      baseMensal: parseFlt2(linhas[0]?.vrBcCP ?? "0"),
+      base13: parseFlt2(linhas[0]?.vrBcCPDec ?? "0"),
+      subtotal: linhas.reduce((s, r) => s + parseFlt2(r.valor), 0),
+    };
+  });
   const totalGeral = tribList.reduce((s, r) => s + parseFlt2(r.valor), 0);
   const fmtBRL = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -1005,9 +1024,9 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
           {/* Import bar */}
           <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5">
             <p className="text-xs text-muted-foreground">
-              Importe a planilha S-2501 com as colunas abaixo. Meses repetidos são suportados.
+              Importe a planilha S-2501. Múltiplas linhas por competência (um código de receita por linha).
               <span className="ml-1 font-mono text-[10px] bg-muted/70 rounded px-1.5 py-0.5 whitespace-nowrap">
-                Mês pagamento · Base de Cálculo · Código de Receita · Valor
+                Mês pagamento · Base Mensal · Base 13º · Cód. Receita · Valor
               </span>
             </p>
             <input
@@ -1033,10 +1052,11 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
           <PerTable
             title="Lançamentos por Período / Código de Receita"
             cols={[
-              { key: "perRef",     label: "Período (AAAA-MM)",       placeholder: "2024-01" },
-              { key: "codReceita", label: "Cód. Receita",            placeholder: "108251"  },
-              { key: "vrBcCP",     label: "Base de Cálculo (R$)",    placeholder: "0,00"    },
-              { key: "valor",      label: "Valor Contribuição (R$)", placeholder: "0,00"    },
+              { key: "perRef",     label: "Período (AAAA-MM)",    placeholder: "2024-01" },
+              { key: "codReceita", label: "Cód. Receita",          placeholder: "108251"  },
+              { key: "vrBcCP",     label: "Base Mensal (R$)",      placeholder: "0,00"    },
+              { key: "vrBcCPDec",  label: "Base 13º Sal. (R$)",   placeholder: "0,00"    },
+              { key: "valor",      label: "Valor (R$)",            placeholder: "0,00"    },
             ]}
             rows={tribList}
             onChange={rows => u("tributacoes", rows)}
@@ -1048,56 +1068,59 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
       {porMes.length > 0 && (
         <Secao n="Resumo" title="Resumo de Tributações por Competência">
           <div className="sm:col-span-2 space-y-2">
-            {/* Summary cards per month */}
             <div className="rounded-md border border-border overflow-hidden text-xs">
               <table className="w-full">
                 <thead>
                   <tr className="bg-muted/40 border-b border-border">
-                    <th className="px-3 py-2 text-left font-medium text-muted-foreground w-28">Competência</th>
+                    <th className="px-3 py-2 text-left font-medium text-muted-foreground w-24">Competência</th>
                     <th className="px-3 py-2 text-left font-medium text-muted-foreground">Cód. Receita</th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">Base de Cálculo</th>
+                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">Base Mensal</th>
+                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">Base 13º Sal.</th>
                     <th className="px-3 py-2 text-right font-medium text-muted-foreground">Valor (R$)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {porMes.map(({ mes, linhas, subtotal }) => (
+                  {porMes.map(({ mes, linhas, baseMensal, base13, subtotal }) => (
                     <React.Fragment key={mes}>
-                      {/* Month header */}
+                      {/* Month header — shows bases for the period */}
                       <tr className="bg-primary/5 border-t border-border/60">
-                        <td colSpan={4} className="px-3 py-1.5 font-semibold text-primary">{mes}</td>
+                        <td className="px-3 py-1.5 font-semibold text-primary">{mes}</td>
+                        <td className="px-3 py-1.5 text-muted-foreground text-[10px]">{linhas.length} cód(s)</td>
+                        <td className="px-3 py-1.5 text-right font-medium text-foreground">
+                          {baseMensal > 0 ? `R$ ${fmtBRL(baseMensal)}` : <span className="text-muted-foreground">—</span>}
+                        </td>
+                        <td className={cn("px-3 py-1.5 text-right font-medium", base13 > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+                          {base13 > 0 ? `R$ ${fmtBRL(base13)}` : "—"}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-semibold text-primary">
+                          R$ {fmtBRL(subtotal)}
+                        </td>
                       </tr>
-                      {/* Contribution rows */}
+                      {/* Contribution rows per código de receita */}
                       {linhas.map((r, i) => (
-                        <tr key={`${mes}-${i}`} className="border-t border-border/30 hover:bg-muted/10">
-                          <td className="px-3 py-1.5 text-muted-foreground" />
-                          <td className="px-3 py-1.5 font-mono text-[11px]">{r.codReceita}</td>
-                          <td className="px-3 py-1.5 text-right text-muted-foreground">{r.vrBcCP}</td>
-                          <td className="px-3 py-1.5 text-right">{r.valor}</td>
+                        <tr key={`${mes}-${i}`} className="border-t border-border/20 hover:bg-muted/10">
+                          <td className="px-3 py-1 text-muted-foreground" />
+                          <td className="px-3 py-1 font-mono text-[11px] text-muted-foreground">{r.codReceita || "—"}</td>
+                          <td className="px-3 py-1 text-right text-muted-foreground">{r.vrBcCP || "—"}</td>
+                          <td className={cn("px-3 py-1 text-right", r.vrBcCPDec && parseFlt2(r.vrBcCPDec) > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground/50")}>
+                            {r.vrBcCPDec && parseFlt2(r.vrBcCPDec) > 0 ? r.vrBcCPDec : "—"}
+                          </td>
+                          <td className="px-3 py-1 text-right">{r.valor}</td>
                         </tr>
                       ))}
-                      {/* Subtotal */}
-                      {linhas.length > 1 && (
-                        <tr className="border-t border-border/40 bg-muted/20">
-                          <td className="px-3 py-1.5" />
-                          <td colSpan={2} className="px-3 py-1.5 text-right text-muted-foreground font-medium">Subtotal {mes}</td>
-                          <td className="px-3 py-1.5 text-right font-semibold text-primary">R$ {fmtBRL(subtotal)}</td>
-                        </tr>
-                      )}
                     </React.Fragment>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-border bg-muted/30 font-semibold">
-                    <td colSpan={3} className="px-3 py-2 text-right text-muted-foreground">Total Geral</td>
-                    <td className="px-3 py-2 text-right text-primary text-sm">R$ {fmtBRL(totalGeral)}</td>
+                    <td colSpan={4} className="px-3 py-2.5 text-right text-muted-foreground">
+                      Total Geral — {mesesOrdenados.length} competência(s) · {tribList.length} lançamento(s)
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-primary text-sm">R$ {fmtBRL(totalGeral)}</td>
                   </tr>
                 </tfoot>
               </table>
             </div>
-            {/* Count badge */}
-            <p className="text-xs text-muted-foreground text-right">
-              {tribList.length} lançamento(s) · {mesesOrdenados.length} competência(s)
-            </p>
           </div>
         </Secao>
       )}

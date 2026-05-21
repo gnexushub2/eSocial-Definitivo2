@@ -85,9 +85,10 @@ export interface S2501CpMensal {
 
 export interface S2501TribRow {
   perRef: string;       // "AAAA-MM"
-  vrBcCP: string;       // base de cálculo (string number)
-  codReceita: string;   // código de receita (e.g. "1020")
-  valor: string;        // valor da contribuição (string number)
+  vrBcCP: string;       // base de cálculo mensal (string number)
+  vrBcCPDec?: string;   // base de cálculo 13º salário (string number)
+  codReceita: string;   // código de receita (e.g. "108251")
+  valor: string;        // valor da contribuição mensal (string number)
 }
 
 export interface S2501Data {
@@ -387,32 +388,74 @@ export function generateS2501Xml(
   const tributacoes: S2501TribRow[] = s2501?.tributacoes ?? [];
 
   // Build infoCPMensal entries from cpMensal array (legacy structured data)
-  // OR from tributacoes rows (spreadsheet import: one row per month per código de receita)
-  const cpMensalEntries: string[] = cpMensal.length > 0
-    ? cpMensal.map(c => `                <infoCPMensal>
+  // OR from tributacoes rows (spreadsheet import: one row per month per código de receita,
+  // grouped by perRef so each competência yields exactly one <infoCPMensal> entry with summed values)
+  let cpMensalEntries: string[];
+  let cpDecFromTribs: string[] = [];
+
+  if (cpMensal.length > 0) {
+    cpMensalEntries = cpMensal.map(c => `                <infoCPMensal>
                   <perRef>${competenciaToPerRef(c.perRef)}</perRef>
                   <brBasCP>${fmtVal(c.brBasCP ?? c.vrBcCP ?? 0)}</brBasCP>
                   <vlrCPSeg>${fmtVal(c.vlrCPSeg ?? c.vrCPSeg ?? 0)}</vlrCPSeg>
                   <vlrCPEmp>${fmtVal(c.vlrCPEmp ?? c.vrCPEmp ?? 0)}</vlrCPEmp>
                   <vlrCPSat>${fmtVal(c.vlrCPSat ?? c.vrCPSat ?? 0)}</vlrCPSat>
-                </infoCPMensal>`)
-    : tributacoes.map(t => `                <infoCPMensal>
-                  <perRef>${competenciaToPerRef(t.perRef)}</perRef>
-                  <brBasCP>${fmtVal(parseFloat(t.vrBcCP) || 0)}</brBasCP>
-                  <vlrCPSeg>${fmtVal(parseFloat(t.valor) || 0)}</vlrCPSeg>
+                </infoCPMensal>`);
+  } else {
+    // Group by perRef — one <infoCPMensal> per competência with summed valores
+    const tribByPerRef = new Map<string, S2501TribRow[]>();
+    for (const t of tributacoes) {
+      const k = t.perRef;
+      if (!tribByPerRef.has(k)) tribByPerRef.set(k, []);
+      tribByPerRef.get(k)!.push(t);
+    }
+    const sortedPeriods = [...tribByPerRef.keys()].sort();
+
+    cpMensalEntries = sortedPeriods.map(perRef => {
+      const rows = tribByPerRef.get(perRef)!;
+      const brBasCP  = parseFloat(rows[0].vrBcCP) || 0;
+      const vlrTotal = rows.reduce((s, r) => s + (parseFloat(r.valor) || 0), 0);
+      return `                <infoCPMensal>
+                  <perRef>${competenciaToPerRef(perRef)}</perRef>
+                  <brBasCP>${fmtVal(brBasCP)}</brBasCP>
+                  <vlrCPSeg>${fmtVal(vlrTotal)}</vlrCPSeg>
                   <vlrCPEmp>0.00</vlrCPEmp>
                   <vlrCPSat>0.00</vlrCPSat>
-                </infoCPMensal>`);
+                </infoCPMensal>`;
+    });
+
+    // Build <infoCPDec> from tributacoes when vrBcCPDec is present and > 0
+    cpDecFromTribs = sortedPeriods
+      .filter(perRef => {
+        const rows = tribByPerRef.get(perRef)!;
+        return rows.some(r => parseFloat(r.vrBcCPDec ?? "0") > 0);
+      })
+      .map(perRef => {
+        const rows = tribByPerRef.get(perRef)!;
+        const brBasCPDec = parseFloat(rows[0].vrBcCPDec ?? "0") || 0;
+        return `                <infoCPDec>
+                  <perRef>${competenciaToPerRef(perRef)}</perRef>
+                  <brBasCP>${fmtVal(brBasCPDec)}</brBasCP>
+                  <vlrCPSeg>0.00</vlrCPSeg>
+                  <vlrCPEmp>0.00</vlrCPEmp>
+                  <vlrCPSat>0.00</vlrCPSat>
+                </infoCPDec>`;
+      });
+  }
 
   const cpMensalXml = cpMensalEntries.join("\n");
 
-  const cpDecXml = cpDec.map(c => `                <infoCPDec>
+  // Prefer manually entered cpDec; fall back to auto-generated from tributacoes
+  const cpDecEntries = cpDec.length > 0
+    ? cpDec.map(c => `                <infoCPDec>
                   <perRef>${competenciaToPerRef(c.perRef)}</perRef>
                   <brBasCP>${fmtVal(c.brBasCP ?? c.vrBcCP ?? 0)}</brBasCP>
                   <vlrCPSeg>${fmtVal(c.vlrCPSeg ?? c.vrCPSeg ?? 0)}</vlrCPSeg>
                   <vlrCPEmp>${fmtVal(c.vlrCPEmp ?? c.vrCPEmp ?? 0)}</vlrCPEmp>
                   <vlrCPSat>${fmtVal(c.vlrCPSat ?? c.vrCPSat ?? 0)}</vlrCPSat>
-                </infoCPDec>`).join("\n");
+                </infoCPDec>`)
+    : cpDecFromTribs;
+  const cpDecXml = cpDecEntries.join("\n");
 
   const retifXml = indRetif === "2" && nrRec
     ? `\n            <nrRec>${nrRec}</nrRec>` : "";
