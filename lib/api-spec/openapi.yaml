@@ -1,22 +1,33 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: eSocial S-2500/S-2501 automation API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: transmissions
+    description: eSocial event transmissions
+  - name: employees
+    description: Employee records
+  - name: clientes
+    description: Client management
+  - name: certificates
+    description: Digital certificate management
+  - name: dashboard
+    description: Dashboard summaries
+  - name: processForms
+    description: Process forms filled by clients
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +35,1104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /certificates:
+    get:
+      operationId: listCertificates
+      tags: [certificates]
+      summary: List uploaded certificates
+      responses:
+        "200":
+          description: List of certificates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Certificate"
+    post:
+      operationId: uploadCertificate
+      tags: [certificates]
+      summary: Upload a .pfx digital certificate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateInput"
+      responses:
+        "201":
+          description: Certificate uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+
+  /certificates/{id}:
+    delete:
+      operationId: deleteCertificate
+      tags: [certificates]
+      summary: Delete a certificate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /clientes:
+    get:
+      operationId: listClientes
+      tags: [clientes]
+      summary: List clients with employee counts
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClienteSummary"
+
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List all employee records
+      parameters:
+        - name: cliente
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by client name
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create employee record manually
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/import:
+    post:
+      operationId: importEmployees
+      tags: [employees]
+      summary: Import employees from CSV/Excel data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      summary: Get employee details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update employee record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: Updated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      summary: Delete employee record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /process-forms:
+    get:
+      operationId: listProcessForms
+      tags: [processForms]
+      summary: List all process forms
+      parameters:
+        - name: cliente
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by client name
+      responses:
+        "200":
+          description: List of process forms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcessForm"
+    post:
+      operationId: createProcessForm
+      tags: [processForms]
+      summary: Create a new process form
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessFormInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessForm"
+
+  /process-forms/{id}:
+    get:
+      operationId: getProcessForm
+      tags: [processForms]
+      summary: Get a process form by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Process form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessForm"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProcessForm
+      tags: [processForms]
+      summary: Update a process form
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessFormInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessForm"
+    delete:
+      operationId: deleteProcessForm
+      tags: [processForms]
+      summary: Delete a process form
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /transmissions:
+    get:
+      operationId: listTransmissions
+      tags: [transmissions]
+      summary: List all transmissions
+      responses:
+        "200":
+          description: List of transmissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transmission"
+    post:
+      operationId: createTransmission
+      tags: [transmissions]
+      summary: Create and transmit S-2500/S-2501 events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransmissionInput"
+      responses:
+        "201":
+          description: Transmission created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transmission"
+
+  /transmissions/{id}:
+    get:
+      operationId: getTransmission
+      tags: [transmissions]
+      summary: Get transmission details and XML
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transmission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmissionDetail"
+        "404":
+          description: Not found
+
+  /transmissions/{id}/xml:
+    get:
+      operationId: getTransmissionXml
+      tags: [transmissions]
+      summary: Download the generated XML for a transmission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: XML file content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/XmlContent"
+
+  /transmissions/{id}/retry:
+    post:
+      operationId: retryTransmission
+      tags: [transmissions]
+      summary: Retry a failed transmission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Retried transmission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transmission"
+
+  /transmissions/{id}/consultar:
+    post:
+      operationId: consultarTransmission
+      tags: [transmissions]
+      summary: Consulta o protocolo no webservice do eSocial e atualiza o status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resultado da consulta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsultaResult"
+        "400":
+          description: Transmissão sem protocolo ou sem certificado
+        "404":
+          description: Transmissão não encontrada
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get overall dashboard statistics
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent:
+    get:
+      operationId: getRecentTransmissions
+      tags: [dashboard]
+      summary: Get recent transmissions feed
+      responses:
+        "200":
+          description: Recent transmissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transmission"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    Certificate:
+      type: object
+      required: [id, name, cnpj, validUntil, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        cnpj:
+          type: string
+        validUntil:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    CertificateInput:
+      type: object
+      required: [name, cnpj, pfxBase64, password]
+      properties:
+        name:
+          type: string
+        cnpj:
+          type: string
+        pfxBase64:
+          type: string
+          description: Base64-encoded .pfx file content
+        password:
+          type: string
+
+    ClienteSummary:
+      type: object
+      required: [nome, totalColaboradores]
+      properties:
+        nome:
+          type: string
+          description: Client name
+        totalColaboradores:
+          type: integer
+          description: Number of employees linked to this client
+
+    Employee:
+      type: object
+      required: [id, nome, cpf, matricula, dataAdmissao, dataDesligamento, motivoDesligamento, cargo, salario, createdAt]
+      properties:
+        id:
+          type: integer
+        cliente:
+          type: ["string", "null"]
+        nome:
+          type: string
+        cpf:
+          type: string
+        matricula:
+          type: string
+        dataAdmissao:
+          type: string
+        dataDesligamento:
+          type: string
+        motivoDesligamento:
+          type: string
+          description: "eSocial motivo code e.g. 01=Pedido demissao"
+        cargo:
+          type: string
+        salario:
+          type: number
+        avisosPrevios:
+          type: ["string", "null"]
+        fgtsValor:
+          type: ["number", "null"]
+        fgtsMes:
+          type: ["string", "null"]
+        transmissionId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    EmployeeInput:
+      type: object
+      required: [nome, cpf, matricula, dataAdmissao, dataDesligamento, motivoDesligamento, cargo, salario]
+      properties:
+        cliente:
+          type: string
+        nome:
+          type: string
+        cpf:
+          type: string
+        matricula:
+          type: string
+        dataAdmissao:
+          type: string
+        dataDesligamento:
+          type: string
+        motivoDesligamento:
+          type: string
+        cargo:
+          type: string
+        salario:
+          type: number
+        avisosPrevios:
+          type: string
+        fgtsValor:
+          type: number
+        fgtsMes:
+          type: string
+
+    EmployeeUpdate:
+      type: object
+      properties:
+        cliente:
+          type: string
+        nome:
+          type: string
+        cpf:
+          type: string
+        matricula:
+          type: string
+        dataAdmissao:
+          type: string
+        dataDesligamento:
+          type: string
+        motivoDesligamento:
+          type: string
+        cargo:
+          type: string
+        salario:
+          type: number
+        avisosPrevios:
+          type: string
+        fgtsValor:
+          type: number
+        fgtsMes:
+          type: string
+
+    ImportInput:
+      type: object
+      required: [rows, cliente]
+      properties:
+        cliente:
+          type: string
+          description: Client name to associate with imported employees
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    ImportResult:
+      type: object
+      required: [imported, errors]
+      properties:
+        imported:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, message]
+            properties:
+              row:
+                type: integer
+              message:
+                type: string
+        employees:
+          type: array
+          items:
+            $ref: "#/components/schemas/Employee"
+
+    ConsultaResult:
+      type: object
+      required: [transmissionId, consultaStatus]
+      properties:
+        transmissionId:
+          type: integer
+        consultaStatus:
+          type: string
+          description: "pendente, processado, rejeitado, erro"
+        consultaAt:
+          type: ["string", "null"]
+        consultaResponse:
+          type: ["string", "null"]
+          description: "Resposta bruta do webservice eSocial"
+
+    Transmission:
+      type: object
+      required: [id, cnpjEmpregador, ambiente, status, eventType, employeeCount, createdAt]
+      properties:
+        id:
+          type: integer
+        cnpjEmpregador:
+          type: string
+        ambiente:
+          type: string
+          description: "producao ou homologacao"
+        status:
+          type: string
+          description: "pending, processing, sent, error"
+        eventType:
+          type: string
+          description: "S2500, S2501, S2500_S2501"
+        employeeCount:
+          type: integer
+        protocoloEsocial:
+          type: ["string", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        consultaStatus:
+          type: ["string", "null"]
+          description: "pendente, processado, rejeitado, erro"
+        consultaAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        sentAt:
+          type: ["string", "null"]
+
+    InfoIndeniz:
+      type: object
+      required: [codigo, descricao, valor]
+      properties:
+        codigo:
+          type: string
+          description: "Código de receita eSocial (ex: 113851)"
+        descricao:
+          type: string
+          description: "Descrição da contribuição"
+        valor:
+          type: number
+          description: "Valor em R$"
+
+    S2500Data:
+      type: object
+      properties:
+        remuneracaoBase:
+          type: number
+          description: "Valor da base de remuneração"
+        baseDecimoTerceiro:
+          type: number
+          description: "Base do 13º salário"
+        fgts8Pct:
+          type: number
+          description: "FGTS 8% (calculado automaticamente)"
+
+    S2501Data:
+      type: object
+      properties:
+        infoIndeniz:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfoIndeniz"
+
+    TransmissionInput:
+      type: object
+      required: [cnpjEmpregador, ambiente, eventType, certificateId]
+      properties:
+        cnpjEmpregador:
+          type: string
+        ambiente:
+          type: string
+        eventType:
+          type: string
+        employeeIds:
+          type: array
+          items:
+            type: integer
+        certificateId:
+          type: integer
+        formId:
+          type: integer
+          description: "ID do formulário de processo vinculado"
+        s2500:
+          $ref: "#/components/schemas/S2500Data"
+        s2501:
+          $ref: "#/components/schemas/S2501Data"
+
+    TransmissionDetail:
+      type: object
+      required: [id, cnpjEmpregador, ambiente, status, eventType, employeeCount, createdAt, employees]
+      properties:
+        id:
+          type: integer
+        cnpjEmpregador:
+          type: string
+        ambiente:
+          type: string
+        status:
+          type: string
+        eventType:
+          type: string
+        employeeCount:
+          type: integer
+        protocoloEsocial:
+          type: ["string", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        consultaStatus:
+          type: ["string", "null"]
+        consultaAt:
+          type: ["string", "null"]
+        consultaResponse:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        sentAt:
+          type: ["string", "null"]
+        employees:
+          type: array
+          items:
+            $ref: "#/components/schemas/Employee"
+        xmlS2500:
+          type: ["string", "null"]
+        xmlS2501:
+          type: ["string", "null"]
+        xmlAssinadoS2500:
+          type: ["string", "null"]
+        xmlAssinadoS2501:
+          type: ["string", "null"]
+
+    XmlContent:
+      type: object
+      required: [transmissionId, eventType]
+      properties:
+        transmissionId:
+          type: integer
+        eventType:
+          type: string
+        xmlS2500:
+          type: ["string", "null"]
+        xmlS2501:
+          type: ["string", "null"]
+
+    ProcessForm:
+      type: object
+      required: [id, nomeReclamante, cpfReclamante, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        escritorioInformante:
+          type: ["string", "null"]
+        numeroProcesso:
+          type: ["string", "null"]
+        tipoAcao:
+          type: ["string", "null"]
+        linkIntegra:
+          type: ["string", "null"]
+        nomeReclamante:
+          type: string
+        cpfReclamante:
+          type: string
+        razaoSocialDeclarante:
+          type: ["string", "null"]
+        cnpjDeclarante:
+          type: ["string", "null"]
+        tipoInscricaoDeclarante:
+          type: ["string", "null"]
+        unidadeNegocioDeclarante:
+          type: ["string", "null"]
+        tipoProcesso:
+          type: ["string", "null"]
+        razaoSocialReclamada:
+          type: ["string", "null"]
+        tipoInscricaoReclamada:
+          type: ["string", "null"]
+        cnpjReclamada:
+          type: ["string", "null"]
+        dataDistribuicao:
+          type: ["string", "null"]
+        faseAtual:
+          type: ["string", "null"]
+        comarca:
+          type: ["string", "null"]
+        uf:
+          type: ["string", "null"]
+        vara:
+          type: ["string", "null"]
+        razaoSocialSindicato:
+          type: ["string", "null"]
+        cnpjSindicato:
+          type: ["string", "null"]
+        razaoSocialCliente:
+          type: ["string", "null"]
+        tipoInscricaoCliente:
+          type: ["string", "null"]
+        cnpjCliente:
+          type: ["string", "null"]
+        unidadeNegocioCliente:
+          type: ["string", "null"]
+        nomeCliente:
+          type: ["string", "null"]
+        dataConciliacao:
+          type: ["string", "null"]
+        ambitoConciliacao:
+          type: ["string", "null"]
+        gatilhoS2500:
+          type: ["string", "null"]
+        gatilhoS2500Secundario:
+          type: ["string", "null"]
+        obrigacaoDeferida:
+          type: ["string", "null"]
+        prazoDeferido:
+          type: ["string", "null"]
+        gatilhoS2501:
+          type: ["string", "null"]
+        estrategiaCalculos:
+          type: ["string", "null"]
+        estrategiaQuitacao:
+          type: ["string", "null"]
+        fluxoNormalEsocial:
+          type: ["string", "null"]
+        dataPagamentoContribuicoes:
+          type: ["string", "null"]
+        dataSentencaHomologacao:
+          type: ["string", "null"]
+        regimeTrabalhista:
+          type: ["string", "null"]
+        regimePrevidenciario:
+          type: ["string", "null"]
+        tempoParcial:
+          type: ["string", "null"]
+        tipoContrato:
+          type: ["string", "null"]
+        dataAdmissao:
+          type: ["string", "null"]
+        statusContrato:
+          type: ["string", "null"]
+        dataDesligamento:
+          type: ["string", "null"]
+        motivoDesligamento:
+          type: ["string", "null"]
+        origemProcesso:
+          type: ["string", "null"]
+        dataNascimento:
+          type: ["string", "null"]
+        nisPis:
+          type: ["string", "null"]
+        matriculaExiste:
+          type: ["string", "null"]
+        matricula:
+          type: ["string", "null"]
+        avisoPrevio:
+          type: ["string", "null"]
+        reconhecimentoVinculo:
+          type: ["string", "null"]
+        dataAvisoPrevio:
+          type: ["string", "null"]
+        reintegracao:
+          type: ["string", "null"]
+        dataReintegracao:
+          type: ["string", "null"]
+        unicidadeContratual:
+          type: ["string", "null"]
+        dataUnicidadeContratual:
+          type: ["string", "null"]
+        sucessaoEmpresarial:
+          type: ["string", "null"]
+        dataSucessaoEmpresarial:
+          type: ["string", "null"]
+        reconhecimentoCategoria:
+          type: ["string", "null"]
+        novoCbo:
+          type: ["string", "null"]
+        repercussaoProcesso:
+          type: ["string", "null"]
+        competenciaInicial:
+          type: ["string", "null"]
+        competenciaFinal:
+          type: ["string", "null"]
+        observacoes:
+          type: ["string", "null"]
+        remuneracaoBase:
+          type: ["string", "null"]
+        baseDecimoTerceiro:
+          type: ["string", "null"]
+        vrDecimoTerceiro:
+          type: ["string", "null"]
+        irTipo:
+          type: ["string", "null"]
+        irBase:
+          type: ["string", "null"]
+        irImpDevido:
+          type: ["string", "null"]
+        categoriaEvento:
+          type: ["string", "null"]
+        cliente:
+          type: ["string", "null"]
+        incidenciaFGTS:
+          type: ["string", "null"]
+        tipoInscricaoEstabelecimento:
+          type: ["string", "null"]
+        numeroInscricaoEstabelecimento:
+          type: ["string", "null"]
+        competenciaValores:
+          type: ["string", "null"]
+        transmissionId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ProcessFormInput:
+      type: object
+      required: [nomeReclamante, cpfReclamante]
+      properties:
+        escritorioInformante:
+          type: string
+        numeroProcesso:
+          type: string
+        tipoAcao:
+          type: string
+        linkIntegra:
+          type: string
+        nomeReclamante:
+          type: string
+        cpfReclamante:
+          type: string
+        razaoSocialDeclarante:
+          type: string
+        cnpjDeclarante:
+          type: string
+        tipoInscricaoDeclarante:
+          type: string
+        unidadeNegocioDeclarante:
+          type: string
+        tipoProcesso:
+          type: string
+        razaoSocialReclamada:
+          type: string
+        tipoInscricaoReclamada:
+          type: string
+        cnpjReclamada:
+          type: string
+        dataDistribuicao:
+          type: string
+        faseAtual:
+          type: string
+        comarca:
+          type: string
+        uf:
+          type: string
+        vara:
+          type: string
+        razaoSocialSindicato:
+          type: string
+        cnpjSindicato:
+          type: string
+        razaoSocialCliente:
+          type: string
+        tipoInscricaoCliente:
+          type: string
+        cnpjCliente:
+          type: string
+        unidadeNegocioCliente:
+          type: string
+        nomeCliente:
+          type: string
+        dataConciliacao:
+          type: string
+        ambitoConciliacao:
+          type: string
+        gatilhoS2500:
+          type: string
+        gatilhoS2500Secundario:
+          type: string
+        obrigacaoDeferida:
+          type: string
+        prazoDeferido:
+          type: string
+        gatilhoS2501:
+          type: string
+        estrategiaCalculos:
+          type: string
+        estrategiaQuitacao:
+          type: string
+        fluxoNormalEsocial:
+          type: string
+        dataPagamentoContribuicoes:
+          type: string
+        dataSentencaHomologacao:
+          type: string
+        regimeTrabalhista:
+          type: string
+        regimePrevidenciario:
+          type: string
+        tempoParcial:
+          type: string
+        tipoContrato:
+          type: string
+        dataAdmissao:
+          type: string
+        statusContrato:
+          type: string
+        dataDesligamento:
+          type: string
+        motivoDesligamento:
+          type: string
+        origemProcesso:
+          type: string
+        dataNascimento:
+          type: string
+        nisPis:
+          type: string
+        matriculaExiste:
+          type: string
+        matricula:
+          type: string
+        avisoPrevio:
+          type: string
+        reconhecimentoVinculo:
+          type: string
+        dataAvisoPrevio:
+          type: string
+        reintegracao:
+          type: string
+        dataReintegracao:
+          type: string
+        unicidadeContratual:
+          type: string
+        dataUnicidadeContratual:
+          type: string
+        sucessaoEmpresarial:
+          type: string
+        dataSucessaoEmpresarial:
+          type: string
+        reconhecimentoCategoria:
+          type: string
+        novoCbo:
+          type: string
+        repercussaoProcesso:
+          type: string
+        competenciaInicial:
+          type: string
+        competenciaFinal:
+          type: string
+        observacoes:
+          type: string
+        remuneracaoBase:
+          type: string
+        baseDecimoTerceiro:
+          type: string
+        vrDecimoTerceiro:
+          type: string
+        irTipo:
+          type: string
+        irBase:
+          type: string
+        irImpDevido:
+          type: string
+        categoriaEvento:
+          type: string
+        cliente:
+          type: string
+        incidenciaFGTS:
+          type: string
+        tipoInscricaoEstabelecimento:
+          type: string
+        numeroInscricaoEstabelecimento:
+          type: string
+        competenciaValores:
+          type: string
+
+    DashboardSummary:
+      type: object
+      required: [totalTransmissions, totalEmployees, sentCount, errorCount, pendingCount, activeCertificates]
+      properties:
+        totalTransmissions:
+          type: integer
+        totalEmployees:
+          type: integer
+        sentCount:
+          type: integer
+        errorCount:
+          type: integer
+        pendingCount:
+          type: integer
+        activeCertificates:
+          type: integer

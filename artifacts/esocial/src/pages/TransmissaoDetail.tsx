@@ -1,0 +1,395 @@
+import { useState } from "react";
+import { useParams, Link } from "wouter";
+import AppLayout from "@/components/layout/AppLayout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import StatusBadge from "@/components/StatusBadge";
+import { useToast } from "@/hooks/use-toast";
+import {
+  useGetTransmission,
+  getGetTransmissionQueryKey,
+  useRetryTransmission,
+  useConsultarTransmission,
+  getListTransmissionsQueryKey,
+  type TransmissionDetail,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, RotateCcw, Copy, Check, Download, FileJson, Search, RefreshCw } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+
+function XmlBlock({ xml }: { xml: string }) {
+  const [copied, setCopied] = useState(false);
+
+  function handleCopy() {
+    navigator.clipboard.writeText(xml).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="relative rounded-md border border-border bg-muted/30 overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/50">
+        <span className="text-xs font-mono text-muted-foreground">XML</span>
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5" onClick={handleCopy}>
+          {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+          <span className="text-xs">{copied ? "Copiado" : "Copiar"}</span>
+        </Button>
+      </div>
+      <pre className="xml-viewer p-4 overflow-x-auto text-foreground/80 max-h-96 overflow-y-auto">{xml}</pre>
+    </div>
+  );
+}
+
+function consultaStatusBadge(status: string | null | undefined) {
+  if (!status) return null;
+  const map: Record<string, { label: string; className: string }> = {
+    processado: { label: "Processado", className: "bg-green-100 text-green-800 border-green-200" },
+    pendente: { label: "Pendente/Aguardando", className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
+    rejeitado: { label: "Rejeitado", className: "bg-red-100 text-red-800 border-red-200" },
+    erro: { label: "Erro na Consulta", className: "bg-red-100 text-red-800 border-red-200" },
+  };
+  const cfg = map[status] ?? { label: status, className: "bg-muted text-muted-foreground" };
+  return (
+    <Badge variant="outline" className={`text-xs ${cfg.className}`}>
+      {cfg.label}
+    </Badge>
+  );
+}
+
+export default function TransmissaoDetail() {
+  const params = useParams<{ id: string }>();
+  const id = Number(params.id);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: tx, isLoading } = useGetTransmission<TransmissionDetail>(id, {
+    query: { enabled: !!id, queryKey: getGetTransmissionQueryKey(id) },
+  });
+
+  const retry = useRetryTransmission({
+    mutation: {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetTransmissionQueryKey(id) });
+        qc.invalidateQueries({ queryKey: getListTransmissionsQueryKey() });
+        toast({ title: "Retransmissão iniciada" });
+      },
+      onError: () => toast({ title: "Erro ao retransmitir", variant: "destructive" }),
+    },
+  });
+
+  const consultar = useConsultarTransmission({
+    mutation: {
+      onSuccess: (data) => {
+        qc.invalidateQueries({ queryKey: getGetTransmissionQueryKey(id) });
+        qc.invalidateQueries({ queryKey: getListTransmissionsQueryKey() });
+        const label =
+          data.consultaStatus === "processado"
+            ? "Processado com sucesso pelo eSocial"
+            : data.consultaStatus === "pendente"
+            ? "Lote ainda aguardando processamento"
+            : data.consultaStatus === "rejeitado"
+            ? "Lote rejeitado pelo eSocial"
+            : "Consulta concluída";
+        toast({ title: label });
+      },
+      onError: (err) =>
+        toast({
+          title: "Erro ao consultar webservice eSocial",
+          description: String(err),
+          variant: "destructive",
+        }),
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Detalhe da Transmissão">
+        <div className="text-sm text-muted-foreground">Carregando...</div>
+      </AppLayout>
+    );
+  }
+
+  if (!tx) {
+    return (
+      <AppLayout title="Transmissão não encontrada">
+        <p className="text-sm text-muted-foreground">Transmissão #{id} não encontrada.</p>
+      </AppLayout>
+    );
+  }
+
+  const motivoLabels: Record<string, string> = {
+    "01": "Pedido demissão",
+    "02": "Rescisão sem justa causa",
+    "03": "Rescisão por justa causa",
+    "04": "Término de contrato",
+    "05": "Transferência",
+    "99": "Outros",
+  };
+
+  function downloadXml(xml: string, filename: string) {
+    const blob = new Blob([xml], { type: "application/xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportJson() {
+    if (!tx) return;
+    const data = {
+      id: tx.id,
+      status: tx.status,
+      eventType: tx.eventType,
+      ambiente: tx.ambiente,
+      cnpjEmpregador: tx.cnpjEmpregador,
+      protocoloEsocial: tx.protocoloEsocial,
+      consultaStatus: tx.consultaStatus,
+      consultaAt: tx.consultaAt,
+      createdAt: tx.createdAt,
+      sentAt: tx.sentAt,
+      employees: tx.employees,
+      xmlS2500: tx.xmlS2500 ? "(see download)" : null,
+      xmlS2501: tx.xmlS2501 ? "(see download)" : null,
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `transmissao-${tx.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const canConsultar =
+    tx.status === "sent" && !!tx.protocoloEsocial;
+
+  const hasAssinado = Boolean(tx.xmlAssinadoS2500 || tx.xmlAssinadoS2501);
+
+  return (
+    <AppLayout
+      title={`Transmissão #${tx.id}`}
+      actions={
+        <div className="flex items-center gap-2 flex-wrap">
+          {tx.xmlS2500 && (
+            <Button variant="outline" size="sm" onClick={() => downloadXml(tx.xmlS2500!, `s2500-${tx.id}.xml`)}>
+              <Download className="h-3.5 w-3.5 mr-1.5" />S-2500
+            </Button>
+          )}
+          {tx.xmlS2501 && (
+            <Button variant="outline" size="sm" onClick={() => downloadXml(tx.xmlS2501!, `s2501-${tx.id}.xml`)}>
+              <Download className="h-3.5 w-3.5 mr-1.5" />S-2501
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={exportJson}>
+            <FileJson className="h-3.5 w-3.5 mr-1.5" />JSON
+          </Button>
+          {canConsultar && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => consultar.mutate({ id: tx.id })}
+              disabled={consultar.isPending}
+            >
+              {consultar.isPending ? (
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Search className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Consultar Protocolo
+            </Button>
+          )}
+          {tx.status === "error" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => retry.mutate({ id: tx.id })}
+              disabled={retry.isPending}
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Retransmitir
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/transmissoes">
+              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
+              Voltar
+            </Link>
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-6 max-w-5xl">
+        {/* Status cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { label: "Status", value: <StatusBadge status={tx.status} /> },
+            {
+              label: "Evento",
+              value: (
+                <span className="text-sm font-medium bg-primary/10 text-primary px-2 py-0.5 rounded">
+                  {tx.eventType}
+                </span>
+              ),
+            },
+            { label: "Ambiente", value: <span className="capitalize text-sm">{tx.ambiente}</span> },
+            { label: "Funcionários", value: <span className="text-sm font-semibold">{tx.employeeCount}</span> },
+          ].map(({ label, value }) => (
+            <Card key={label} className="border-border">
+              <CardContent className="pt-4 pb-3">
+                <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                {value}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Details card */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="border-border">
+            <CardContent className="pt-4 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">CNPJ Empregador</span>
+                <span className="font-mono">{tx.cnpjEmpregador}</span>
+              </div>
+              {tx.protocoloEsocial && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Protocolo eSocial</span>
+                  <span className="font-mono text-xs">{tx.protocoloEsocial}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Criado em</span>
+                <span>{new Date(tx.createdAt).toLocaleString("pt-BR")}</span>
+              </div>
+              {tx.sentAt && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Enviado em</span>
+                  <span>{new Date(tx.sentAt).toLocaleString("pt-BR")}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {tx.errorMessage && (
+            <Card className="border-destructive/30 bg-destructive/5">
+              <CardContent className="pt-4">
+                <p className="text-xs font-medium text-destructive mb-1">Mensagem de Erro</p>
+                <p className="text-sm text-destructive/80 break-words">{tx.errorMessage}</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {tx.consultaStatus ? (
+          <Card className="border-border">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold">Resultado da Consulta eSocial</CardTitle>
+                {consultaStatusBadge(tx.consultaStatus)}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {tx.consultaAt ? (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Consultado em</span>
+                  <span>{new Date(tx.consultaAt).toLocaleString("pt-BR")}</span>
+                </div>
+              ) : null}
+              {tx.consultaResponse ? (
+                <details className="mt-2">
+                  <summary className="text-xs text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors">
+                    Ver resposta bruta do webservice
+                  </summary>
+                  <pre className="mt-2 text-xs bg-muted/40 p-3 rounded border border-border overflow-x-auto max-h-64 overflow-y-auto">
+                    {tx.consultaResponse}
+                  </pre>
+                </details>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {/* Employees table */}
+        {tx.employees && tx.employees.length > 0 && (
+          <Card className="border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">Funcionários desta Transmissão</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30">
+                    {["Nome", "CPF", "Matrícula", "Data Desligamento", "Motivo", "Salário"].map((h) => (
+                      <th key={h} className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {tx.employees.map((emp) => (
+                    <tr key={emp.id}>
+                      <td className="px-4 py-2.5 font-medium">{emp.nome}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs">{emp.cpf}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs">{emp.matricula}</td>
+                      <td className="px-4 py-2.5 text-xs">{emp.dataDesligamento}</td>
+                      <td className="px-4 py-2.5 text-xs">
+                        {motivoLabels[emp.motivoDesligamento] ?? emp.motivoDesligamento}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs">
+                        R$ {Number(emp.salario).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* XML tabs */}
+        {(tx.xmlS2500 || tx.xmlS2501 || hasAssinado) && (
+          <Card className="border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">XMLs Gerados</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue={tx.xmlS2500 ? "s2500" : tx.xmlS2501 ? "s2501" : "s2500-assinado"}>
+                <TabsList className="mb-4 flex-wrap h-auto gap-1">
+                  {tx.xmlS2500 && <TabsTrigger value="s2500">S-2500 (Bruto)</TabsTrigger>}
+                  {tx.xmlS2501 && <TabsTrigger value="s2501">S-2501 (Bruto)</TabsTrigger>}
+                  {tx.xmlAssinadoS2500 ? <TabsTrigger value="s2500-assinado">S-2500 (Assinado)</TabsTrigger> : null}
+                  {tx.xmlAssinadoS2501 ? <TabsTrigger value="s2501-assinado">S-2501 (Assinado)</TabsTrigger> : null}
+                </TabsList>
+                {tx.xmlS2500 && (
+                  <TabsContent value="s2500">
+                    <XmlBlock xml={tx.xmlS2500} />
+                  </TabsContent>
+                )}
+                {tx.xmlS2501 && (
+                  <TabsContent value="s2501">
+                    <XmlBlock xml={tx.xmlS2501} />
+                  </TabsContent>
+                )}
+                {tx.xmlAssinadoS2500 ? (
+                  <TabsContent value="s2500-assinado">
+                    <XmlBlock xml={tx.xmlAssinadoS2500} />
+                  </TabsContent>
+                ) : null}
+                {tx.xmlAssinadoS2501 ? (
+                  <TabsContent value="s2501-assinado">
+                    <XmlBlock xml={tx.xmlAssinadoS2501} />
+                  </TabsContent>
+                ) : null}
+              </Tabs>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </AppLayout>
+  );
+}
