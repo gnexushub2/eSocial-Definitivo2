@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import gnexusLogoDark from "@assets/e74455fc-e940-4e33-8633-cd0afff8bb2b_1779237841881.jpg";
 import {
@@ -57,8 +58,25 @@ const STEPS = [
   { icon: PackageCheck, num: "5", title: "Relatórios e Entrega", desc: "Entrega de relatórios, comprovantes e acompanhamento pós envio." },
 ];
 
+const DEFAULT_CONTACT = { email: "gnexusolution@outlook.com", whatsapp: "5511977293938" };
+
+function formatWhatsapp(raw: string) {
+  const d = raw.replace(/\D/g, "");
+  if (d.length === 13) return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
+  if (d.length === 12) return `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
+  return d;
+}
+
 export default function LandingPage() {
   const [, navigate] = useLocation();
+  const [contact, setContact] = useState(DEFAULT_CONTACT);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/settings/contact`)
+      .then(r => r.ok ? r.json() : DEFAULT_CONTACT)
+      .then((c: { email: string; whatsapp: string }) => setContact({ ...DEFAULT_CONTACT, ...c }))
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="min-h-screen bg-white text-gray-900">
@@ -87,20 +105,20 @@ export default function LandingPage() {
             {/* CTA buttons */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
               <a
-                href="https://wa.me/5511977293938"
+                href={`https://wa.me/${contact.whatsapp}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold px-6 py-3 rounded-lg transition-colors text-sm"
               >
                 <MessageCircle className="h-4 w-4" />
-                WhatsApp: (11) 97729-3938
+                WhatsApp: {formatWhatsapp(contact.whatsapp)}
               </a>
               <a
-                href="mailto:gnexusolution@outlook.com"
+                href={`mailto:${contact.email}`}
                 className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-6 py-3 rounded-lg transition-colors text-sm border border-white/20"
               >
                 <Mail className="h-4 w-4" />
-                gnexusolution@outlook.com
+                {contact.email}
               </a>
             </div>
           </div>
@@ -123,13 +141,13 @@ export default function LandingPage() {
             >
               <p className="text-amber-400 text-xs uppercase tracking-widest font-semibold mb-1">Entre em Contato</p>
               <a
-                href="https://wa.me/5511977293938"
+                href={`https://wa.me/${contact.whatsapp}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-white font-bold text-lg hover:text-green-400 transition-colors justify-center"
               >
                 <MessageCircle className="h-5 w-5 text-green-400" />
-                11 97729-3938
+                {formatWhatsapp(contact.whatsapp)}
               </a>
             </div>
           </div>
@@ -268,20 +286,20 @@ export default function LandingPage() {
               gnexussolution.com.br
             </a>
             <a
-              href="mailto:gnexusolution@outlook.com"
+              href={`mailto:${contact.email}`}
               className="flex items-center gap-3 text-gray-200 hover:text-amber-400 transition-colors text-sm"
             >
               <Mail className="h-4 w-4 text-amber-400 flex-shrink-0" />
-              gnexusolution@outlook.com
+              {contact.email}
             </a>
             <a
-              href="https://wa.me/5511977293938"
+              href={`https://wa.me/${contact.whatsapp}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 text-gray-200 hover:text-green-400 transition-colors text-sm"
             >
               <MessageCircle className="h-4 w-4 text-green-400 flex-shrink-0" />
-              11 97729-3938
+              {formatWhatsapp(contact.whatsapp)}
             </a>
           </div>
 

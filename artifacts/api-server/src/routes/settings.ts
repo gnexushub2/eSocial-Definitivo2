@@ -6,6 +6,9 @@ const router = Router();
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
 const LOGO_PATH = path.join(DATA_DIR, "logo.json");
+const CONTACT_PATH = path.join(DATA_DIR, "contact.json");
+
+const DEFAULT_CONTACT = { email: "gnexusolution@outlook.com", whatsapp: "5511977293938" };
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -55,6 +58,37 @@ router.delete("/settings/logo", requireAdmin, (_req, res): void => {
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: "Erro ao remover logo" });
+  }
+});
+
+// ── Contact settings (public read, admin write) ────────────────────────────
+
+router.get("/settings/contact", (_req, res): void => {
+  try {
+    if (!fs.existsSync(CONTACT_PATH)) { res.json(DEFAULT_CONTACT); return; }
+    const raw = fs.readFileSync(CONTACT_PATH, "utf-8");
+    res.json({ ...DEFAULT_CONTACT, ...JSON.parse(raw) });
+  } catch {
+    res.json(DEFAULT_CONTACT);
+  }
+});
+
+router.post("/settings/contact", requireAdmin, (req, res): void => {
+  const { email, whatsapp } = req.body as { email?: string; whatsapp?: string };
+  if (!email && !whatsapp) {
+    res.status(400).json({ error: "Informe ao menos email ou whatsapp" });
+    return;
+  }
+  try {
+    ensureDataDir();
+    const current = fs.existsSync(CONTACT_PATH)
+      ? JSON.parse(fs.readFileSync(CONTACT_PATH, "utf-8"))
+      : { ...DEFAULT_CONTACT };
+    const updated = { ...current, ...(email ? { email } : {}), ...(whatsapp ? { whatsapp } : {}) };
+    fs.writeFileSync(CONTACT_PATH, JSON.stringify(updated), "utf-8");
+    res.json({ ok: true, ...updated });
+  } catch {
+    res.status(500).json({ error: "Erro ao salvar contato" });
   }
 });
 
