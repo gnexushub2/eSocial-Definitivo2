@@ -31,8 +31,6 @@ const STEP_LABELS = [
   "Trabalhador",
   "Vínculo",
   "Contrato",
-  "Valores",
-  "Tributos",
   "Sucessão",
   "Múltiplos",
   "Finalização",
@@ -889,72 +887,11 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
         </Card>
       )}
 
-      {/* ─── Step 5: Consolidação dos Valores do Contrato ─────────────────── */}
+      {/* ─── Step 5: Sucessão / Responsabilidade ────────────────────────── */}
       {step === 5 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Etapa 5 — Consolidação dos Valores do Contrato</CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
-              Selecione o ano e o mês para lançar os valores de contribuição previdenciária e FGTS por competência.
-            </p>
-          </CardHeader>
-          <CardContent className="pt-0 px-0 pb-6">
-            <ValoresStep
-              competenciaInicial={form.competenciaInicial}
-              competenciaFinal={form.competenciaFinal}
-              valores={form.competenciaValores}
-              onChange={setValorCompetencia}
-              onBulkImport={bulkImportValores}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ─── Step 6: Etapa 5 — Informações Tributárias ───────────────────── */}
-      {step === 6 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Etapa 6 — Informações Tributárias</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
-            <Field label="Há IRRF?" num={26}>
-              <YesNo value={form.existeIrrf} onChange={set("existeIrrf")} />
-            </Field>
-            {form.existeIrrf === "Sim" && (
-              <>
-                <Field label="Tipo de IR" hint="Conforme tabela eSocial">
-                  <Sel value={form.irTipo} onChange={set("irTipo")}
-                    options={["RRA", "Competência", "Exclusiva", "Isenta"]} />
-                </Field>
-                <Field label="Base de cálculo do IR (R$)">
-                  <TextInput value={form.irBase} onChange={set("irBase")} placeholder="0,00" />
-                </Field>
-                <Field label="IR imposto devido (R$)">
-                  <TextInput value={form.irImpDevido} onChange={set("irImpDevido")} placeholder="0,00" />
-                </Field>
-              </>
-            )}
-            <Field label="Há contribuição previdenciária do segurado?" num={27}>
-              <YesNo value={form.existeContribSegurado} onChange={set("existeContribSegurado")} />
-            </Field>
-            <Field label="Há contribuição patronal?" num={28}>
-              <YesNo value={form.existeContribPatronal} onChange={set("existeContribPatronal")} />
-            </Field>
-            <Field label="Existe SAT/GILRAT?" num={29}>
-              <YesNo value={form.existeSatGilrat} onChange={set("existeSatGilrat")} />
-            </Field>
-            <Field label="Existe terceiros?" num={30}>
-              <YesNo value={form.existeTerceiros} onChange={set("existeTerceiros")} />
-            </Field>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ─── Step 7: Etapa 6 — Sucessão / Responsabilidade ──────────────── */}
-      {step === 7 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Etapa 7 — Sucessão / Responsabilidade</CardTitle>
+            <CardTitle className="text-sm font-semibold">Etapa 5 — Sucessão / Responsabilidade</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
             <Field label="Existe sucessão trabalhista?" num={31}>
@@ -970,11 +907,11 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
         </Card>
       )}
 
-      {/* ─── Step 8: Etapa 7 — Processos Múltiplos ─────────────────────── */}
-      {step === 8 && (
+      {/* ─── Step 6: Processos Múltiplos ────────────────────────────────── */}
+      {step === 6 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Etapa 8 — Processos Múltiplos</CardTitle>
+            <CardTitle className="text-sm font-semibold">Etapa 6 — Processos Múltiplos</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
             <Field label="O processo possui múltiplos trabalhadores?" num={34}>
@@ -990,11 +927,11 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
         </Card>
       )}
 
-      {/* ─── Step 9: Etapa 8 — Finalização ─────────────────────────────── */}
-      {step === 9 && (
+      {/* ─── Step 7: Finalização ─────────────────────────────────────────── */}
+      {step === 7 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Etapa 9 — Finalização</CardTitle>
+            <CardTitle className="text-sm font-semibold">Etapa 7 — Finalização</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
             <Field label="O evento será enviado?" num={37}>
@@ -1026,21 +963,6 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
               <div className="flex justify-between"><span className="text-muted-foreground">Período</span><span>{form.competenciaInicial && form.competenciaFinal ? `${form.competenciaInicial} a ${form.competenciaFinal}` : "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Repercussão</span><span className="text-right max-w-[60%] truncate">{form.repercussaoProcesso ? form.repercussaoProcesso.split(" - ")[0] : "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Tipo evento</span><span>{form.tipoEvento || "—"}</span></div>
-              <div className="border-t border-border pt-2 mt-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Valores por Competência</p>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Competências lançadas</span>
-                  <span>{Object.keys(form.competenciaValores).length}</span>
-                </div>
-              </div>
-              {form.existeIrrf === "Sim" && (
-                <div className="border-t border-border pt-2 mt-2">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">IRRF</p>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Tipo IR</span><span>{form.irTipo || "—"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Base IR</span><span>{form.irBase ? `R$ ${form.irBase}` : "—"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Imposto devido</span><span>{form.irImpDevido ? `R$ ${form.irImpDevido}` : "—"}</span></div>
-                </div>
-              )}
             </div>
           </CardContent>
         </Card>
