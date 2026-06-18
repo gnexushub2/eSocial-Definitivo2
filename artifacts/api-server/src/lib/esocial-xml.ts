@@ -98,10 +98,10 @@ export interface S2501Data {
 
   // Process
   nrProc?: string;
+  obsProc?: string;
 
-  // Pagamento
+  // Pagamento — dtPgto deve ser AAAA-MM (mês/ano de referência do pagamento)
   dtPgto?: string;
-  totalPgto?: number;
 
   // IR
   tpIR?: string;     // "1"-"4" or legacy text
@@ -140,6 +140,31 @@ function toIsoDate(date: string): string {
     return `${y}-${m}-${d}`;
   }
   return date;
+}
+
+// Converts any date/month input to AAAA-MM (month reference for S-2501 dtPgto)
+function toMonthRef(date: string): string {
+  if (!date) return "";
+  // Already AAAA-MM
+  if (/^\d{4}-\d{2}$/.test(date)) return date;
+  // MM/AAAA
+  if (/^\d{2}\/\d{4}$/.test(date)) {
+    const [m, y] = date.split("/");
+    return `${y}-${m}`;
+  }
+  // DD/MM/AAAA — extract month/year
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(date)) {
+    const [, m, y] = date.split("/");
+    return `${y}-${m}`;
+  }
+  // AAAA-MM-DD — take first 7 chars
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date.slice(0, 7);
+  return date;
+}
+
+// Parse Brazilian decimal strings (comma or period separator)
+function parseBr(s: string): number {
+  return parseFloat((s ?? "0").replace(/\./g, "").replace(",", ".")) || 0;
 }
 
 function competenciaToPerRef(comp: string): string {
@@ -376,11 +401,12 @@ export function generateS2501Xml(
   const indRetif = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
   const nrRec    = s2501?.nrRec ?? "";
   const nrProc   = s2501?.nrProc ?? "";
-  const dtPgto   = toIsoDate(s2501?.dtPgto ?? new Date().toISOString().slice(0, 10));
-  const totalPgto = s2501?.totalPgto ?? 0;
+  // dtPgto must be AAAA-MM (month reference, not a full date)
+  const dtPgto   = toMonthRef(s2501?.dtPgto ?? new Date().toISOString().slice(0, 7));
   const tpIR     = tpIRCode(s2501?.tpIR);
   const baseIR   = s2501?.baseIR ?? 0;
   const impDevido = s2501?.impDevido ?? 0;
+  const hasIR    = !!(s2501?.tpIR);
 
   // Resolve CP mensal: prefer new name, else legacy
   const cpMensal: S2501CpMensal[] = (s2501?.infoCPMensal ?? s2501?.cpMensal ?? []);
@@ -413,8 +439,8 @@ export function generateS2501Xml(
 
     cpMensalEntries = sortedPeriods.map(perRef => {
       const rows = tribByPerRef.get(perRef)!;
-      const brBasCP  = parseFloat(rows[0].vrBcCP) || 0;
-      const vlrTotal = rows.reduce((s, r) => s + (parseFloat(r.valor) || 0), 0);
+      const brBasCP  = parseBr(rows[0].vrBcCP);
+      const vlrTotal = rows.reduce((s, r) => s + parseBr(r.valor), 0);
       return `                <infoCPMensal>
                   <perRef>${competenciaToPerRef(perRef)}</perRef>
                   <brBasCP>${fmtVal(brBasCP)}</brBasCP>
@@ -428,11 +454,11 @@ export function generateS2501Xml(
     cpDecFromTribs = sortedPeriods
       .filter(perRef => {
         const rows = tribByPerRef.get(perRef)!;
-        return rows.some(r => parseFloat(r.vrBcCPDec ?? "0") > 0);
+        return rows.some(r => parseBr(r.vrBcCPDec ?? "0") > 0);
       })
       .map(perRef => {
         const rows = tribByPerRef.get(perRef)!;
-        const brBasCPDec = parseFloat(rows[0].vrBcCPDec ?? "0") || 0;
+        const brBasCPDec = parseBr(rows[0].vrBcCPDec ?? "0");
         return `                <infoCPDec>
                   <perRef>${competenciaToPerRef(perRef)}</perRef>
                   <brBasCP>${fmtVal(brBasCPDec)}</brBasCP>
@@ -493,22 +519,21 @@ export function generateS2501Xml(
           </ideEmpregador>
           <ideProcesso>
             <nrProc>${nrProc || nrEvt}</nrProc>
+            ${s2501?.obsProc ? `<obs>${s2501.obsProc}</obs>` : ""}
           </ideProcesso>
           <infoCPTrab>
             <cpfTrab>${cpfTrab}</cpfTrab>
             <nmTrab>${nmTrab}</nmTrab>
             <infoPgtoTotGeral>
               <dtPgto>${dtPgto}</dtPgto>
-              <totalPgto>${fmtVal(totalPgto)}</totalPgto>
             </infoPgtoTotGeral>
             <infoPgto>
               <dtPgto>${dtPgto}</dtPgto>
-              <totalPgto>${fmtVal(totalPgto)}</totalPgto>
-              <infoIR>
+              ${hasIR ? `<infoIR>
                 <tpIR>${tpIR}</tpIR>
                 <baseIR>${fmtVal(baseIR)}</baseIR>
                 <impDevido>${fmtVal(impDevido)}</impDevido>
-              </infoIR>
+              </infoIR>` : ""}
               ${cpMensalXml ? `<infoCPSeg>
                 <dtPgto>${dtPgto}</dtPgto>
 ${cpMensalXml}

@@ -232,9 +232,11 @@ router.post("/transmissions", async (req, res): Promise<void> => {
     processForm = pf;
   }
 
-  if (employeeIds.length === 0 && !processForm) {
+  // Allow direct escrituração when cpfTrab is provided directly in the event data
+  const hasDirectWorker = !!(s2500?.cpfTrab || s2501?.cpfTrab);
+  if (employeeIds.length === 0 && !processForm && !hasDirectWorker) {
     res.status(400).json({
-      error: "É necessário informar colaboradores ou um formulário de processo vinculado",
+      error: "É necessário informar colaboradores, um formulário de processo ou cpfTrab no payload do evento",
     });
     return;
   }

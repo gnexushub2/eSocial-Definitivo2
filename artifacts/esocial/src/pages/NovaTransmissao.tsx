@@ -151,7 +151,7 @@ interface D25o1 {
   tpInsc: string; nrInsc: string; nrProc: string;
   obsProc: string;
   cpfTrab: string; nmTrab: string;
-  dtPgto: string; totalPgto: string;
+  dtPgto: string;
   temIR: boolean; tpIR: string; baseIR: string; impDevido: string;
   temCP: boolean;
   cpMensal: CpRow[];
@@ -174,7 +174,7 @@ const D25O1_DEF: D25o1 = {
   indRetif: "1", nrRec: "", procEmi: "1", verProc: "S-010-LO3-PR-1.0",
   tpInsc: "1", nrInsc: "", nrProc: "",
   cpfTrab: "", nmTrab: "",
-  dtPgto: "", totalPgto: "",
+  dtPgto: "",
   temIR: false, tpIR: "1", baseIR: "", impDevido: "",
   obsProc: "",
   temCP: false, cpMensal: [], cpDec: [],
@@ -927,12 +927,9 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
         </Campo>
       </Secao>
 
-      <Secao n="4.2" title="Informações de CP — Pagamento Total (infoPgtoTotGeral)">
-        <Campo label="Data de Pagamento" req>
-          <Input value={d25o1.dtPgto} onChange={e => u("dtPgto", e.target.value)} placeholder="DD/MM/AAAA ou AAAA-MM-DD" className="h-9 text-sm" />
-        </Campo>
-        <Campo label="Total do Pagamento (R$)" req>
-          <Input value={d25o1.totalPgto} onChange={e => u("totalPgto", e.target.value)} placeholder="0,00" className="h-9 text-sm" />
+      <Secao n="4.2" title="Informações de CP — Referência de Pagamento (infoPgtoTotGeral)">
+        <Campo label="Mês/Ano de Pagamento (AAAA-MM)" req>
+          <Input value={d25o1.dtPgto} onChange={e => u("dtPgto", e.target.value)} placeholder="AAAA-MM" className="h-9 text-sm" />
         </Campo>
       </Secao>
 
@@ -1288,7 +1285,7 @@ export default function NovaTransmissao() {
       nrProc: d25o1.nrProc,
       obsProc: d25o1.obsProc || undefined,
       cpfTrab: d25o1.cpfTrab, nmTrab: d25o1.nmTrab,
-      dtPgto: d25o1.dtPgto, totalPgto: parseFlt(d25o1.totalPgto),
+      dtPgto: d25o1.dtPgto,
       tpIR:     d25o1.temIR ? d25o1.tpIR : undefined,
       baseIR:   d25o1.temIR ? parseFlt(d25o1.baseIR) : undefined,
       impDevido: d25o1.temIR ? parseFlt(d25o1.impDevido) : undefined,
@@ -1615,8 +1612,8 @@ export default function NovaTransmissao() {
                 {eventType === "S2500" && d25.bcBases.length > 0 && (
                   <div className="flex justify-between"><span className="text-muted-foreground">Competências</span><span>{d25.bcBases.length} competência(s)</span></div>
                 )}
-                {eventType === "S2501" && d25o1.totalPgto && (
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Pagamento</span><span className="font-medium text-primary">R$ {d25o1.totalPgto}</span></div>
+                {eventType === "S2501" && d25o1.dtPgto && (
+                  <div className="flex justify-between"><span className="text-muted-foreground">Mês de Pagamento</span><span className="font-medium text-primary">{d25o1.dtPgto}</span></div>
                 )}
               </div>
             </CardContent>
