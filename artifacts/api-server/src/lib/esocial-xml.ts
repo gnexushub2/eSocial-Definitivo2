@@ -162,9 +162,18 @@ function toMonthRef(date: string): string {
   return date;
 }
 
-// Parse Brazilian decimal strings (comma or period separator)
+// Parse Brazilian OR standard decimal strings
+// Brazilian format: "1.234,56" (dot = thousands, comma = decimal)
+// Standard format:  "1234.56"  (period = decimal)
 function parseBr(s: string): number {
-  return parseFloat((s ?? "0").replace(/\./g, "").replace(",", ".")) || 0;
+  const str = String(s ?? "0").trim();
+  if (!str) return 0;
+  // If has comma → Brazilian format: strip dots (thousands sep) then replace comma with period
+  if (str.includes(",")) {
+    return parseFloat(str.replace(/\./g, "").replace(",", ".")) || 0;
+  }
+  // No comma → already standard format (period is decimal separator)
+  return parseFloat(str) || 0;
 }
 
 function competenciaToPerRef(comp: string): string {

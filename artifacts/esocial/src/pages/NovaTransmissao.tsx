@@ -1481,9 +1481,9 @@ export default function NovaTransmissao() {
         {step === 1 && (
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Localizar Processo</CardTitle>
+              <CardTitle className="text-sm font-semibold">Localizar Processo <span className="font-normal text-muted-foreground">(opcional)</span></CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Pesquise pelo CPF do autor da ação. Os dados do formulário serão usados como base para pré-preencher a escrituração.
+                Pesquise pelo CPF do autor da ação. Os dados do formulário pré-preenchem a escrituração. Você pode pular este passo e preencher tudo manualmente ou importar via planilha.
               </p>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -1631,17 +1631,21 @@ export default function NovaTransmissao() {
           )}
 
           {step < STEPS.length - 1 ? (
-            <Button onClick={() => {
-              if (step === 0 && !cnpj.trim()) {
-                // Allow without CNPJ, will be filled from form
-              }
-              if (step === 1 && !selectedFormId) {
-                toast({ title: "Selecione um processo antes de continuar", variant: "destructive" }); return;
-              }
-              setStep(s => s + 1);
-            }}>
-              Próximo<ArrowRight className="h-4 w-4 ml-1.5" />
-            </Button>
+            <div className="flex gap-2">
+              {step === 1 && !selectedFormId && (
+                <Button variant="ghost" onClick={() => setStep(s => s + 1)}>
+                  Pular
+                </Button>
+              )}
+              <Button onClick={() => {
+                if (step === 0 && !cnpj.trim()) {
+                  // Allow without CNPJ, will be filled from form
+                }
+                setStep(s => s + 1);
+              }}>
+                Próximo<ArrowRight className="h-4 w-4 ml-1.5" />
+              </Button>
+            </div>
           ) : (
             <Button onClick={handleSubmit} disabled={createTransmission.isPending}>
               {createTransmission.isPending ? "Enviando..." : (
