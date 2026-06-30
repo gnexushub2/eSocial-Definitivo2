@@ -3,11 +3,17 @@ import type { Employee, Transmission } from "@workspace/db";
 // ─── S-2500 input ──────────────────────────────────────────────────────────
 export interface S2500BcFgts {
   perRef: string;
-  vrBcFGTS: number;
-  vrBcFGTSSEFIP?: number;   // base declarada apenas em SEFIP
-  vrBcFGTSeSocial?: number; // base declarada anteriormente no eSocial e ainda não recolhida
+  vrBcFGTS: number;           // alias → vrBcFGTSProcTrab
+  vrBcFGTSProcTrab?: number;  // base FGTS ainda não declarada
+  vrBcFGTSSEFIP?: number;     // base declarada apenas em SEFIP (→ vrBcFGTSSefip)
+  vrBcFGTSeSocial?: number;   // base declarada no eSocial e não recolhida (→ vrBcFGTSDecAnt)
 }
-export interface S2500BcCp   { perRef: string; vrBcCP:   number; }
+export interface S2500BcCp {
+  perRef: string;
+  vrBcCP: number;             // alias → vrBcCpMensal
+  vrBcCpMensal?: number;
+  vrBcCp13?: number;          // 13º salário CP base
+}
 
 export interface S2500Competencia {
   perRef: string;
@@ -17,55 +23,68 @@ export interface S2500Competencia {
 }
 
 export interface S2500Data {
-  // Reconhecimentos e reintegração (infoVinc)
-  reintegrado?: string;      // "S"/"N"
-  reconhCateg?: string;      // "S"/"N"
-  reconhNatAtiv?: string;    // "S"/"N"
-  reconhMtvDeslig?: string;  // "S"/"N"
+  // ── infoProcesso ──────────────────────────────────────────────────────────
+  nrProc?: string;            // nrProcTrab
+  origem?: string;            // "1"-"7" direct code OR legacy text
+  origemCode?: string;        // explicit direct code (alias)
+  obsProc?: string;           // obsProcTrab
 
-  // Consolidação dos Valores (infoCons)
-  iniProc?: string;          // Início do processo (AAAA-MM)
-  fimProc?: string;          // Fim do processo (AAAA-MM)
-  repercussao?: string;      // Repercussão do processo (1-9)
-  indIndenSD?: string;       // Indicativo indenização seguro-desemprego ("S"/"N")
-  indIndenAbono?: string;    // Indicativo indenização abono salarial ("S"/"N")
+  // Dados do processo judicial (infoProcJud) — obrigatório para origem 1 ou 3
+  dtSent?: string;            // data da sentença (YYYY-MM-DD)
+  ufVara?: string;            // UF da vara (2 chars)
+  codMunic?: string;          // código município IBGE (7 digits)
+  idVara?: string;            // identificação/número da vara
 
-  // Observação
-  obsProc?: string;
-
-  // Direct worker fields (new escrituração)
+  // ── ideTrab ───────────────────────────────────────────────────────────────
   cpfTrab?: string;
   nmTrab?: string;
   dtNascto?: string;
-  nis?: string;
+  nis?: string;               // PIS/NIS (não usado no new schema mas mantido)
+
+  // ── infoContr ─────────────────────────────────────────────────────────────
+  tpContr?: string;           // tipo vínculo/contrato (1-9 no novo schema)
+  indContr?: string;          // "S" contrato existe no RET / "N" novo
+  // Derivado de reconhecimentoVinculo: S→indContr=N ; N→indContr=S
+  reconhecimentoVinculo?: string;   // legado
+  dtAdmOrig?: string;         // data admissão original (opcional)
+  indReint?: string;          // "S"/"N" — era reintegrado
+  reintegrado?: string;       // legado → indReint
+  indCateg?: string;          // "S"/"N" — era reconhCateg
+  reconhCateg?: string;       // legado → indCateg
+  indNatAtiv?: string;        // "S"/"N" — era reconhNatAtiv
+  reconhNatAtiv?: string;     // legado → indNatAtiv
+  indMotDeslig?: string;      // "S"/"N" — era reconhMtvDeslig
+  reconhMtvDeslig?: string;   // legado → indMotDeslig
   matricula?: string;
-  reconhecimentoVinculo?: string;
-  categoriaEmpregado?: string;
+  codCateg?: string;          // código categoria (ex: "101")
 
-  // Origin / process
-  nrProc?: string;
-  origem?: string;           // "1"-"7" direct code OR legacy text
-  origemCode?: string;       // explicit direct code (alias)
-
-  // Vínculo
-  dtAdmOrig?: string;
+  // ── infoCompl/infoVinc (para tpContr != 6) ───────────────────────────────
+  tpRegTrab?: string;         // 1=CLT, 2=Estatutário, 3=Legislação especial
+  tpRegPrev?: string;         // 1=RGPS, 2=RPPS, 3=Regime Próprio
+  dtAdm?: string;             // data de admissão (legado: dtAdmOrig)
   dtDeslig?: string;
-  tpContr?: string;          // direct code OR legacy text
-  mtvDeslig?: string;        // direct code (2-digit) OR legacy text
-  indAvPrev?: string;        // "1"/"2"/"3" OR legacy text
+  mtvDeslig?: string;
+  indAvPrev?: string;         // removido do novo schema neste nível
 
-  // Tables (new)
+  // ── ideEstab/infoVlr (era infoCons) ───────────────────────────────────────
+  iniProc?: string;           // → compIni (AAAA-MM)
+  fimProc?: string;           // → compFim (AAAA-MM)
+  repercussao?: string;       // → indReperc (1-5)
+  indIndenSD?: string;        // "S" → <indenSD>S</indenSD>
+  indIndenAbono?: string;     // "S" → <indenAbono>S</indenAbono>
+
+  // Bases de cálculo por período (novo: idePeriodo unificado)
   infoBCFGTS?: S2500BcFgts[];
   infoCPCalc?: S2500BcCp[];
-  infoBCFGTSDec?: S2500BcFgts[];   // 13º salary FGTS base
-  infoCPCalcDec?: S2500BcCp[];     // 13º salary CP base
-  infoAgNocivo?: { grauExposicao: string }; // Grau de Exposição a Agentes Nocivos
+  infoBCFGTSDec?: S2500BcFgts[];
+  infoCPCalcDec?: S2500BcCp[];
+  infoAgNocivo?: { grauExposicao: string };
 
-  // Legacy combined table
+  // Legado: tabela unificada
   competencias?: S2500Competencia[];
 
-  // Control
-  indRetif?: string;         // "1" | "2" | "Original" | "Retificação"
+  // ── Controle ──────────────────────────────────────────────────────────────
+  indRetif?: string;
   nrRec?: string;
   tpAmb?: string;
 }
@@ -74,56 +93,41 @@ export interface S2500Data {
 export interface S2501CpMensal {
   perRef: string;
   brBasCP:  number;
-  vrBcCP?:  number;  // alias
+  vrBcCP?:  number;
   vlrCPSeg: number;
-  vrCPSeg?: number;  // alias
+  vrCPSeg?: number;
   vlrCPEmp: number;
-  vrCPEmp?: number;  // alias
+  vrCPEmp?: number;
   vlrCPSat: number;
-  vrCPSat?: number;  // alias
+  vrCPSat?: number;
 }
 
 export interface S2501TribRow {
-  perRef: string;       // "AAAA-MM"
-  vrBcCP: string;       // base de cálculo mensal (string number)
-  vrBcCPDec?: string;   // base de cálculo 13º salário (string number)
-  codReceita: string;   // código de receita (e.g. "108251")
-  valor: string;        // valor da contribuição mensal (string number)
+  perRef: string;
+  vrBcCP: string;
+  vrBcCPDec?: string;
+  codReceita: string;
+  valor: string;
 }
 
 export interface S2501Data {
-  // Direct worker fields
   cpfTrab?: string;
   nmTrab?: string;
-
-  // Process
   nrProc?: string;
   obsProc?: string;
-
-  // Pagamento — dtPgto deve ser AAAA-MM (mês/ano de referência do pagamento)
   dtPgto?: string;
-
-  // IR
-  tpIR?: string;     // "1"-"4" or legacy text
+  tpIR?: string;
   baseIR?: number;
   impDevido?: number;
-
-  // CP Segurado
-  cpMensal?: S2501CpMensal[];      // legacy field name
-  infoCPMensal?: S2501CpMensal[];  // new field name
-  infoCPDec?: S2501CpMensal[];     // 13º salary CP
-
-  // Tributações por mês (código de receita, base, valor)
+  cpMensal?: S2501CpMensal[];
+  infoCPMensal?: S2501CpMensal[];
+  infoCPDec?: S2501CpMensal[];
   tributacoes?: S2501TribRow[];
-
-  // FGTS S-2501
   temFGTS?: boolean;
   dtArqBase?: string;
   percFGTS?: string;
   vrBcFGTS?: number;
   vrFGTS?: number;
-
-  // Control
   indRetif?: string;
   nrRec?: string;
 }
@@ -142,37 +146,27 @@ function toIsoDate(date: string): string {
   return date;
 }
 
-// Converts any date/month input to AAAA-MM (month reference for S-2501 dtPgto)
 function toMonthRef(date: string): string {
   if (!date) return "";
-  // Already AAAA-MM
   if (/^\d{4}-\d{2}$/.test(date)) return date;
-  // MM/AAAA
   if (/^\d{2}\/\d{4}$/.test(date)) {
     const [m, y] = date.split("/");
     return `${y}-${m}`;
   }
-  // DD/MM/AAAA — extract month/year
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(date)) {
     const [, m, y] = date.split("/");
     return `${y}-${m}`;
   }
-  // AAAA-MM-DD — take first 7 chars
   if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date.slice(0, 7);
   return date;
 }
 
-// Parse Brazilian OR standard decimal strings
-// Brazilian format: "1.234,56" (dot = thousands, comma = decimal)
-// Standard format:  "1234.56"  (period = decimal)
 function parseBr(s: string): number {
   const str = String(s ?? "0").trim();
   if (!str) return 0;
-  // If has comma → Brazilian format: strip dots (thousands sep) then replace comma with period
   if (str.includes(",")) {
     return parseFloat(str.replace(/\./g, "").replace(",", ".")) || 0;
   }
-  // No comma → already standard format (period is decimal separator)
   return parseFloat(str) || 0;
 }
 
@@ -186,7 +180,6 @@ function competenciaToPerRef(comp: string): string {
 
 function fmtVal(n: number): string { return n.toFixed(2); }
 
-// Accepts direct code ("1"-"7") or legacy text
 function origemCode(origem: string | undefined): string {
   if (!origem) return "1";
   if (/^[1-7]$/.test(origem)) return origem;
@@ -197,19 +190,6 @@ function origemCode(origem: string | undefined): string {
   return "1";
 }
 
-// Accepts direct code ("1"-"13"...) or legacy text
-function tpContrCode(tipo: string | undefined): string {
-  if (!tipo) return "1";
-  if (/^\d+$/.test(tipo)) return tipo;
-  const map: Record<string, string> = {
-    "Prazo indeterminado": "1", "Prazo determinado": "2",
-    "Trabalho temporário": "3", "Avulso": "4",
-    "Doméstico": "5", "Aprendiz": "6", "Intermitente": "7",
-  };
-  return map[tipo] ?? "1";
-}
-
-// Accepts direct 2-digit code or legacy text
 function mtvDesligCode(motivo: string | undefined): string {
   if (!motivo) return "99";
   if (/^\d{2}$/.test(motivo)) return motivo;
@@ -221,15 +201,6 @@ function mtvDesligCode(motivo: string | undefined): string {
   return map[motivo] ?? "99";
 }
 
-// Accepts direct code or legacy text
-function avPrevCode(aviso: string | undefined): string {
-  if (!aviso) return "3";
-  if (/^[1-4]$/.test(aviso)) return aviso;
-  if (aviso === "Trabalhado") return "1";
-  if (aviso === "Indenizado") return "2";
-  return "3";
-}
-
 function tpIRCode(tipo: string | undefined): string {
   if (!tipo) return "1";
   if (/^[1-4]$/.test(tipo)) return tipo;
@@ -239,7 +210,26 @@ function tpIRCode(tipo: string | undefined): string {
   return map[tipo] ?? "1";
 }
 
-// ─── S-2500 — evtProCTrab ──────────────────────────────────────────────────
+// Resolves indContr from multiple possible field sources
+function resolveIndContr(s2500: S2500Data | undefined): string {
+  // Direct new field takes priority
+  if (s2500?.indContr === "S" || s2500?.indContr === "N") return s2500.indContr;
+  // Derive from legado reconhecimentoVinculo (semantics reversed):
+  //   reconhVinculo=S → court recognized NEW employment (not in eSocial) → indContr=N
+  //   reconhVinculo=N → employment already registered in eSocial → indContr=S
+  const rv = s2500?.reconhecimentoVinculo;
+  if (rv === "S") return "N";
+  if (rv === "N") return "S";
+  return "N";
+}
+
+function resolveSimNao(direct: string | undefined, legado: string | undefined): string {
+  if (direct === "S" || direct === "N") return direct;
+  if (legado === "S") return "S";
+  return "N";
+}
+
+// ─── S-2500 — evtProcTrab (v_S_01_03_00) ───────────────────────────────────
 export function generateS2500Xml(
   transmission: Transmission,
   employees: Employee[],
@@ -249,10 +239,11 @@ export function generateS2500Xml(
   const tpAmb   = (s2500?.tpAmb ?? transmission.ambiente) === "producao" ? "1" : "2";
   const indRetif = (s2500?.indRetif === "Retificação" || s2500?.indRetif === "2") ? "2" : "1";
   const nrRec    = s2500?.nrRec ?? "";
-  const nrProc   = s2500?.nrProc ?? "";
-  const origem   = origemCode(s2500?.origemCode ?? s2500?.origem);
+  const nrProcTrab = s2500?.nrProc ?? "";
+  const origem     = origemCode(s2500?.origemCode ?? s2500?.origem);
+  const origNum    = parseInt(origem, 10);
 
-  // Resolve infoBCFGTS: prefer new separate tables, else use competencias
+  // ── Bases de cálculo: merge FGTS + CP por período ──────────────────────────
   const bcFGTSRows: S2500BcFgts[] = s2500?.infoBCFGTS?.length
     ? s2500.infoBCFGTS
     : (s2500?.competencias ?? []).map(c => ({ perRef: c.perRef, vrBcFGTS: c.vrBcFGTS }));
@@ -261,72 +252,141 @@ export function generateS2500Xml(
     ? s2500.infoCPCalc
     : (s2500?.competencias ?? []).map(c => ({ perRef: c.perRef, vrBcCP: c.vrBcCP }));
 
-  // Worker may come from direct fields (new escrituração) or employees list
+  const bcCPDecRows: S2500BcCp[] = s2500?.infoCPCalcDec ?? [];
+
+  const allPeriods = new Set<string>();
+  for (const r of bcFGTSRows) allPeriods.add(competenciaToPerRef(r.perRef));
+  for (const r of bcCPRows)   allPeriods.add(competenciaToPerRef(r.perRef));
+  for (const r of bcCPDecRows) allPeriods.add(competenciaToPerRef(r.perRef));
+  const sortedPeriods = [...allPeriods].sort();
+
+  const grau = s2500?.infoAgNocivo?.grauExposicao?.trim();
+  const hasGrau = grau !== undefined && ["1","2","3"].includes(grau);
+
   const workerList = employees.length > 0 ? employees : [null];
 
   const eventosXml = workerList.map((emp, idx) => {
     const nrEvt = `EVT${String(idx + 1).padStart(4, "0")}`;
 
-    const cpfTrab  = s2500?.cpfTrab ? cleanCpf(s2500.cpfTrab) : (emp ? cleanCpf(emp.cpf) : "");
-    const nmTrab   = s2500?.nmTrab ?? (emp?.nome ?? "");
+    const cpfTrab  = s2500?.cpfTrab  ? cleanCpf(s2500.cpfTrab)  : (emp ? cleanCpf(emp.cpf) : "");
+    const nmTrab   = s2500?.nmTrab   ?? (emp?.nome ?? "");
     const dtNascto = toIsoDate(s2500?.dtNascto ?? "");
-    const nis      = s2500?.nis ?? "";
-    const dtAdm    = toIsoDate(s2500?.dtAdmOrig ?? (emp?.dataAdmissao ?? ""));
+    const dtAdm    = toIsoDate(s2500?.dtAdm ?? s2500?.dtAdmOrig ?? (emp?.dataAdmissao ?? ""));
     const dtDeslig = toIsoDate(s2500?.dtDeslig ?? (emp?.dataDesligamento ?? ""));
-    const tpContr  = tpContrCode(s2500?.tpContr ?? (emp?.cargo ?? undefined));
     const mtvDeslig = mtvDesligCode(s2500?.mtvDeslig ?? (emp?.motivoDesligamento ?? undefined));
-    const indAvPrev = avPrevCode(s2500?.indAvPrev ?? (emp?.avisosPrevios ?? undefined));
-    const matricula = s2500?.matricula ?? (emp?.matricula ?? "000000");
-    const reconhVinculo = s2500?.reconhecimentoVinculo === "S" ? "S" : "N";
-
-    // infoAgNocivo — grau de exposição a agentes nocivos (aposentadoria especial)
-    const grau = s2500?.infoAgNocivo?.grauExposicao?.trim();
-    const infoAgNocivoXml = grau && ["1","2","3"].includes(grau)
-      ? `\n          <infoAgNocivo>\n            <grauExposicao>${grau}</grauExposicao>\n          </infoAgNocivo>`
-      : "";
-
-    const infoBCFGTSXml = bcFGTSRows.length > 0
-      ? `\n          <infoBCFGTS>\n` +
-        bcFGTSRows.map(c => `            <periodoApuracao>
-              <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-              <vrBcFGTS>${fmtVal(c.vrBcFGTS)}</vrBcFGTS>${c.vrBcFGTSSEFIP ? `
-              <vrBcFGTSSEFIP>${fmtVal(c.vrBcFGTSSEFIP)}</vrBcFGTSSEFIP>` : ""}${c.vrBcFGTSeSocial ? `
-              <vrBcFGTSeSocial>${fmtVal(c.vrBcFGTSeSocial)}</vrBcFGTSeSocial>` : ""}
-            </periodoApuracao>`).join("\n") +
-        `\n          </infoBCFGTS>`
-      : "";
-
-    const bcFGTSDecRows: S2500BcFgts[] = s2500?.infoBCFGTSDec ?? [];
-    const infoBCFGTSDecXml = bcFGTSDecRows.length > 0
-      ? `\n          <infoBCFGTSDec>\n` +
-        bcFGTSDecRows.map(c => `            <periodoApuracao>
-              <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-              <vrBcFGTS>${fmtVal(c.vrBcFGTS)}</vrBcFGTS>
-            </periodoApuracao>`).join("\n") +
-        `\n          </infoBCFGTSDec>`
-      : "";
-
-    const infoCPXml = bcCPRows.length > 0
-      ? `\n          <infoCPCalc>\n` +
-        bcCPRows.map(c => `            <periodoApuracao>
-              <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-              <vrBcCP>${fmtVal(c.vrBcCP)}</vrBcCP>
-            </periodoApuracao>`).join("\n") +
-        `\n          </infoCPCalc>`
-      : "";
-
-    const bcCPDecRows: S2500BcCp[] = s2500?.infoCPCalcDec ?? [];
-    const infoCPDecXml = bcCPDecRows.length > 0
-      ? `\n          <infoCPCalcDec>\n` +
-        bcCPDecRows.map(c => `            <periodoApuracao>
-              <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-              <vrBcCP>${fmtVal(c.vrBcCP)}</vrBcCP>
-            </periodoApuracao>`).join("\n") +
-        `\n          </infoCPCalcDec>`
-      : "";
+    const tpContr  = s2500?.tpContr ?? "1";
+    const isTSVE   = tpContr === "6";
+    const matricula = s2500?.matricula ?? (emp?.matricula ?? "");
+    const indContr  = resolveIndContr(s2500);
+    const indReint  = resolveSimNao(s2500?.indReint, s2500?.reintegrado);
+    const indCateg  = resolveSimNao(s2500?.indCateg, s2500?.reconhCateg);
+    const indNatAtiv = resolveSimNao(s2500?.indNatAtiv, s2500?.reconhNatAtiv);
+    const indMotDeslig = resolveSimNao(s2500?.indMotDeslig, s2500?.reconhMtvDeslig);
+    const tpRegTrab = s2500?.tpRegTrab ?? "1";
+    const tpRegPrev = s2500?.tpRegPrev ?? "1";
+    const compIni   = s2500?.iniProc ?? "";
+    const compFim   = s2500?.fimProc ?? "";
+    const indReperc = s2500?.repercussao ?? "9";
+    const obsProcTrab = s2500?.obsProc ?? "";
+    const codCateg  = s2500?.codCateg ?? "";
+    const dtSent    = toIsoDate(s2500?.dtSent ?? "");
+    const ufVara    = s2500?.ufVara ?? "";
+    const codMunic  = s2500?.codMunic ?? "";
+    const idVara    = s2500?.idVara ?? "";
 
     const retifXml = indRetif === "2" && nrRec
       ? `\n            <nrRec>${nrRec}</nrRec>` : "";
+
+    // infoProcJud — obrigatório quando origem = 1 (judicial) ou 3 (CCP/extrajudicial)
+    const hasJudicial = (origNum === 1 || origNum === 3) && dtSent && ufVara && codMunic && idVara;
+    const dadosComplXml = hasJudicial
+      ? `
+          <dadosCompl>
+            <infoProcJud>
+              <dtSent>${dtSent}</dtSent>
+              <ufVara>${ufVara}</ufVara>
+              <codMunic>${codMunic}</codMunic>
+              <idVara>${idVara}</idVara>
+            </infoProcJud>
+          </dadosCompl>`
+      : "";
+
+    // infoCompl/infoVinc — obrigatório para tpContr != 6 (emprego formal)
+    let infoComplXml = "";
+    if (!isTSVE) {
+      const infoDesligXml = dtDeslig
+        ? `
+                <infoDeslig>
+                  <dtDeslig>${dtDeslig}</dtDeslig>
+                  <mtvDeslig>${mtvDeslig}</mtvDeslig>
+                </infoDeslig>`
+        : "";
+      infoComplXml = `
+              <infoCompl>
+                <infoVinc>
+                  <tpRegTrab>${tpRegTrab}</tpRegTrab>
+                  <tpRegPrev>${tpRegPrev}</tpRegPrev>
+                  <dtAdm>${dtAdm || "2000-01-01"}</dtAdm>${infoDesligXml}
+                </infoVinc>
+              </infoCompl>`;
+    } else if (dtDeslig) {
+      // TSVE — infoTerm no lugar de infoVinc
+      infoComplXml = `
+              <infoCompl>
+                <infoTerm>
+                  <dtTerm>${dtDeslig}</dtTerm>
+                </infoTerm>
+              </infoCompl>`;
+    }
+
+    // ideEstab/infoVlr com idePeriodo unificado
+    const indReperc5 = parseInt(indReperc, 10);
+    const needsPeriodo = (indReperc5 === 1 || indReperc5 === 5) && sortedPeriods.length > 0;
+
+    const idePeriodosXml = needsPeriodo
+      ? sortedPeriods.map(perRef => {
+          const fgts = bcFGTSRows.find(r => competenciaToPerRef(r.perRef) === perRef);
+          const cp   = bcCPRows.find(r => competenciaToPerRef(r.perRef) === perRef);
+          const cpd  = bcCPDecRows.find(r => competenciaToPerRef(r.perRef) === perRef);
+
+          const vrBcCpMensal = fmtVal(cp?.vrBcCpMensal ?? cp?.vrBcCP ?? 0);
+          const vrBcCp13Val  = cpd ? fmtVal(cpd.vrBcCp13 ?? cpd.vrBcCpMensal ?? cpd.vrBcCP ?? 0) : "";
+          const vrBcFGTS     = fmtVal(fgts?.vrBcFGTSProcTrab ?? fgts?.vrBcFGTS ?? 0);
+          const vrBcFGTSSef  = fgts?.vrBcFGTSSEFIP ? fmtVal(fgts.vrBcFGTSSEFIP) : "";
+          const vrBcFGTSDec  = fgts?.vrBcFGTSeSocial ? fmtVal(fgts.vrBcFGTSeSocial) : "";
+
+          const hasBC   = cp !== undefined || cpd !== undefined;
+          const hasFGTS = fgts !== undefined && parseFloat(vrBcFGTS) >= 0;
+
+          return `                <idePeriodo>
+                  <perRef>${perRef}</perRef>${hasBC ? `
+                  <baseCalculo>
+                    <vrBcCpMensal>${vrBcCpMensal}</vrBcCpMensal>${vrBcCp13Val ? `
+                    <vrBcCp13>${vrBcCp13Val}</vrBcCp13>` : ""}${hasGrau ? `
+                    <infoAgNocivo>
+                      <grauExp>${grau}</grauExp>
+                    </infoAgNocivo>` : ""}
+                  </baseCalculo>` : ""}${hasFGTS ? `
+                  <infoFGTS>
+                    <vrBcFGTSProcTrab>${vrBcFGTS}</vrBcFGTSProcTrab>${vrBcFGTSSef ? `
+                    <vrBcFGTSSefip>${vrBcFGTSSef}</vrBcFGTSSefip>` : ""}${vrBcFGTSDec ? `
+                    <vrBcFGTSDecAnt>${vrBcFGTSDec}</vrBcFGTSDecAnt>` : ""}
+                  </infoFGTS>` : ""}
+                </idePeriodo>`;
+        }).join("\n")
+      : "";
+
+    const infoVlrXml = compIni && compFim
+      ? `
+              <infoVlr>
+                <compIni>${compIni}</compIni>
+                <compFim>${compFim}</compFim>
+                <indReperc>${indReperc}</indReperc>${s2500?.indIndenSD === "S" ? `
+                <indenSD>S</indenSD>` : ""}${s2500?.indIndenAbono === "S" ? `
+                <indenAbono>S</indenAbono>` : ""}${idePeriodosXml ? `
+${idePeriodosXml}` : ""}
+              </infoVlr>`
+      : "";
 
     return `    <evento Id="${nrEvt}">
       <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtProcTrab/v_S_01_03_00">
@@ -341,41 +401,31 @@ export function generateS2500Xml(
             <tpInsc>1</tpInsc>
             <nrInsc>${cnpj}</nrInsc>
           </ideEmpregador>
-          <ideProcesso>
-            <nrProc>${nrProc}</nrProc>
-            <origem>${origem}</origem>${s2500?.obsProc ? `
-            <obs>${s2500.obsProc}</obs>` : ""}
-          </ideProcesso>
-          <dadosProcTrab>
-            <cpfTrab>${cpfTrab}</cpfTrab>
-            <nmTrab>${nmTrab}</nmTrab>
-            ${dtNascto ? `<dtNascto>${dtNascto}</dtNascto>` : ""}
-            ${nis ? `<nis>${nis}</nis>` : ""}
-            <infoVinc>
-              <tpInsc>1</tpInsc>
-              <nrInsc>${cnpj}</nrInsc>
-              ${matricula ? `<matricula>${matricula}</matricula>` : ""}
+          <infoProcesso>
+            <origem>${origem}</origem>
+            <nrProcTrab>${nrProcTrab}</nrProcTrab>${obsProcTrab ? `
+            <obsProcTrab>${obsProcTrab}</obsProcTrab>` : ""}${dadosComplXml}
+          </infoProcesso>
+          <ideTrab>
+            <cpfTrab>${cpfTrab}</cpfTrab>${nmTrab ? `
+            <nmTrab>${nmTrab}</nmTrab>` : ""}${dtNascto ? `
+            <dtNascto>${dtNascto}</dtNascto>` : ""}
+            <infoContr>
               <tpContr>${tpContr}</tpContr>
-              ${dtAdm ? `<dtAdm>${dtAdm}</dtAdm>` : ""}
-              ${dtDeslig ? `<dtDeslig>${dtDeslig}</dtDeslig>` : ""}
-              <mtvDeslig>${mtvDeslig}</mtvDeslig>
-              <indAvPrev>${indAvPrev}</indAvPrev>
-              <reconhVinculo>${reconhVinculo}</reconhVinculo>
-              ${s2500?.reintegrado === "S" ? "<reintegrado>S</reintegrado>" : ""}
-              ${s2500?.reconhCateg === "S" ? "<reconhCateg>S</reconhCateg>" : ""}
-              ${s2500?.reconhNatAtiv === "S" ? "<reconhNatAtiv>S</reconhNatAtiv>" : ""}
-              ${s2500?.reconhMtvDeslig === "S" ? "<reconhMtvDeslig>S</reconhMtvDeslig>" : ""}
-            </infoVinc>${s2500?.iniProc && s2500?.fimProc ? `
-            <infoCons>
-              <tpInscEstab>1</tpInscEstab>
-              <nrInscEstab>${cnpj}</nrInscEstab>
-              <iniProc>${s2500.iniProc}</iniProc>
-              <fimProc>${s2500.fimProc}</fimProc>
-              ${s2500.repercussao ? `<repercProc>${s2500.repercussao}</repercProc>` : ""}
-              ${s2500.indIndenSD === "S" ? "<indIndenSD>S</indIndenSD>" : ""}
-              ${s2500.indIndenAbono === "S" ? "<indIndenAbono>S</indIndenAbono>" : ""}
-            </infoCons>` : ""}${infoAgNocivoXml}${infoBCFGTSXml}${infoBCFGTSDecXml}${infoCPXml}${infoCPDecXml}
-          </dadosProcTrab>
+              <indContr>${indContr}</indContr>${s2500?.dtAdmOrig ? `
+              <dtAdmOrig>${toIsoDate(s2500.dtAdmOrig)}</dtAdmOrig>` : ""}${indReint === "S" ? `
+              <indReint>S</indReint>` : ""}
+              <indCateg>${indCateg}</indCateg>
+              <indNatAtiv>${indNatAtiv}</indNatAtiv>
+              <indMotDeslig>${indMotDeslig}</indMotDeslig>${matricula ? `
+              <matricula>${matricula}</matricula>` : ""}${codCateg ? `
+              <codCateg>${codCateg}</codCateg>` : ""}${infoComplXml}
+              <ideEstab>
+                <tpInsc>1</tpInsc>
+                <nrInsc>${cnpj}</nrInsc>${infoVlrXml}
+              </ideEstab>
+            </infoContr>
+          </ideTrab>
         </evtProcTrab>
       </eSocial>
     </evento>`;
@@ -399,7 +449,7 @@ ${eventosXml}
 </eSocial>`;
 }
 
-// ─── S-2501 — evtCP ────────────────────────────────────────────────────────
+// ─── S-2501 — evtContProc (v_S_01_03_00) ──────────────────────────────────
 export function generateS2501Xml(
   transmission: Transmission,
   employees: Employee[],
@@ -409,113 +459,48 @@ export function generateS2501Xml(
   const tpAmb    = transmission.ambiente === "producao" ? "1" : "2";
   const indRetif = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
   const nrRec    = s2501?.nrRec ?? "";
-  const nrProc   = s2501?.nrProc ?? "";
-  // dtPgto must be AAAA-MM (month reference, not a full date)
-  const dtPgto   = toMonthRef(s2501?.dtPgto ?? new Date().toISOString().slice(0, 7));
-  const tpIR     = tpIRCode(s2501?.tpIR);
-  const baseIR   = s2501?.baseIR ?? 0;
-  const impDevido = s2501?.impDevido ?? 0;
-  const hasIR    = !!(s2501?.tpIR);
+  const nrProcTrab = s2501?.nrProc ?? "";
+  const perApurPgto = toMonthRef(s2501?.dtPgto ?? new Date().toISOString().slice(0, 7));
 
-  // Resolve CP mensal: prefer new name, else legacy
-  const cpMensal: S2501CpMensal[] = (s2501?.infoCPMensal ?? s2501?.cpMensal ?? []);
-  const cpDec: S2501CpMensal[] = s2501?.infoCPDec ?? [];
   const tributacoes: S2501TribRow[] = s2501?.tributacoes ?? [];
 
-  // Build infoCPMensal entries from cpMensal array (legacy structured data)
-  // OR from tributacoes rows (spreadsheet import: one row per month per código de receita,
-  // grouped by perRef so each competência yields exactly one <infoCPMensal> entry with summed values)
-  let cpMensalEntries: string[];
-  let cpDecFromTribs: string[] = [];
-
-  if (cpMensal.length > 0) {
-    cpMensalEntries = cpMensal.map(c => `                <infoCPMensal>
-                  <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-                  <brBasCP>${fmtVal(c.brBasCP ?? c.vrBcCP ?? 0)}</brBasCP>
-                  <vlrCPSeg>${fmtVal(c.vlrCPSeg ?? c.vrCPSeg ?? 0)}</vlrCPSeg>
-                  <vlrCPEmp>${fmtVal(c.vlrCPEmp ?? c.vrCPEmp ?? 0)}</vlrCPEmp>
-                  <vlrCPSat>${fmtVal(c.vlrCPSat ?? c.vrCPSat ?? 0)}</vlrCPSat>
-                </infoCPMensal>`);
-  } else {
-    // Group by perRef — one <infoCPMensal> per competência with summed valores
-    const tribByPerRef = new Map<string, S2501TribRow[]>();
-    for (const t of tributacoes) {
-      const k = t.perRef;
-      if (!tribByPerRef.has(k)) tribByPerRef.set(k, []);
-      tribByPerRef.get(k)!.push(t);
-    }
-    const sortedPeriods = [...tribByPerRef.keys()].sort();
-
-    cpMensalEntries = sortedPeriods.map(perRef => {
-      const rows = tribByPerRef.get(perRef)!;
-      const brBasCP  = parseBr(rows[0].vrBcCP);
-      const vlrTotal = rows.reduce((s, r) => s + parseBr(r.valor), 0);
-      return `                <infoCPMensal>
-                  <perRef>${competenciaToPerRef(perRef)}</perRef>
-                  <brBasCP>${fmtVal(brBasCP)}</brBasCP>
-                  <vlrCPSeg>${fmtVal(vlrTotal)}</vlrCPSeg>
-                  <vlrCPEmp>0.00</vlrCPEmp>
-                  <vlrCPSat>0.00</vlrCPSat>
-                </infoCPMensal>`;
-    });
-
-    // Build <infoCPDec> from tributacoes when vrBcCPDec is present and > 0
-    cpDecFromTribs = sortedPeriods
-      .filter(perRef => {
-        const rows = tribByPerRef.get(perRef)!;
-        return rows.some(r => parseBr(r.vrBcCPDec ?? "0") > 0);
-      })
-      .map(perRef => {
-        const rows = tribByPerRef.get(perRef)!;
-        const brBasCPDec = parseBr(rows[0].vrBcCPDec ?? "0");
-        return `                <infoCPDec>
-                  <perRef>${competenciaToPerRef(perRef)}</perRef>
-                  <brBasCP>${fmtVal(brBasCPDec)}</brBasCP>
-                  <vlrCPSeg>0.00</vlrCPSeg>
-                  <vlrCPEmp>0.00</vlrCPEmp>
-                  <vlrCPSat>0.00</vlrCPSat>
-                </infoCPDec>`;
-      });
+  // Group tributacoes by perRef
+  const tribByPerRef = new Map<string, S2501TribRow[]>();
+  for (const t of tributacoes) {
+    const k = competenciaToPerRef(t.perRef);
+    if (!tribByPerRef.has(k)) tribByPerRef.set(k, []);
+    tribByPerRef.get(k)!.push(t);
   }
-
-  const cpMensalXml = cpMensalEntries.join("\n");
-
-  // Prefer manually entered cpDec; fall back to auto-generated from tributacoes
-  const cpDecEntries = cpDec.length > 0
-    ? cpDec.map(c => `                <infoCPDec>
-                  <perRef>${competenciaToPerRef(c.perRef)}</perRef>
-                  <brBasCP>${fmtVal(c.brBasCP ?? c.vrBcCP ?? 0)}</brBasCP>
-                  <vlrCPSeg>${fmtVal(c.vlrCPSeg ?? c.vrCPSeg ?? 0)}</vlrCPSeg>
-                  <vlrCPEmp>${fmtVal(c.vlrCPEmp ?? c.vrCPEmp ?? 0)}</vlrCPEmp>
-                  <vlrCPSat>${fmtVal(c.vlrCPSat ?? c.vrCPSat ?? 0)}</vlrCPSat>
-                </infoCPDec>`)
-    : cpDecFromTribs;
-  const cpDecXml = cpDecEntries.join("\n");
+  const sortedPeriods = [...tribByPerRef.keys()].sort();
 
   const retifXml = indRetif === "2" && nrRec
     ? `\n            <nrRec>${nrRec}</nrRec>` : "";
-
-  // FGTS block for S-2501
-  const fgtsXml = s2501?.temFGTS && s2501?.dtArqBase
-    ? `
-              <infoFGTS>
-                <dtArqBase>${s2501.dtArqBase}</dtArqBase>
-                <percFGTS>${s2501.percFGTS ?? "8"}</percFGTS>
-                <vrBcFGTS>${fmtVal(s2501.vrBcFGTS ?? 0)}</vrBcFGTS>
-                <vrFGTS>${fmtVal(s2501.vrFGTS ?? 0)}</vrFGTS>
-              </infoFGTS>`
-    : "";
 
   const workerList = employees.length > 0 ? employees : [null];
 
   const eventosXml = workerList.map((emp, idx) => {
     const nrEvt   = `EVT${String(idx + 1).padStart(4, "0")}`;
     const cpfTrab = s2501?.cpfTrab ? cleanCpf(s2501.cpfTrab) : (emp ? cleanCpf(emp.cpf) : "");
-    const nmTrab  = s2501?.nmTrab ?? (emp?.nome ?? "");
+
+    // Build calcTrib entries (one per perRef)
+    const calcTribXml = sortedPeriods.map(perRef => {
+      const rows = tribByPerRef.get(perRef)!;
+      const vrBcCpMensal = fmtVal(parseBr(rows[0].vrBcCP));
+      const vrBcCp13     = fmtVal(parseBr(rows[0].vrBcCPDec ?? "0"));
+
+      const crContribXml = rows
+        .filter(r => r.codReceita && parseBr(r.valor) > 0)
+        .map(r => `              <infoCRContrib tpCR="${r.codReceita}" vrCR="${fmtVal(parseBr(r.valor))}"/>`)
+        .join("\n");
+
+      return `            <calcTrib perRef="${perRef}" vrBcCpMensal="${vrBcCpMensal}" vrBcCp13="${vrBcCp13}">
+${crContribXml}
+            </calcTrib>`;
+    }).join("\n");
 
     return `    <evento Id="${nrEvt}">
-      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtCP/v_S_01_03_00">
-        <evtCP Id="${nrEvt}">
+      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtContProc/v_S_01_03_00">
+        <evtContProc Id="${nrEvt}">
           <ideEvento>
             <indRetif>${indRetif}</indRetif>${retifXml}
             <tpAmb>${tpAmb}</tpAmb>
@@ -526,32 +511,16 @@ export function generateS2501Xml(
             <tpInsc>1</tpInsc>
             <nrInsc>${cnpj}</nrInsc>
           </ideEmpregador>
-          <ideProcesso>
-            <nrProc>${nrProc || nrEvt}</nrProc>
-            ${s2501?.obsProc ? `<obs>${s2501.obsProc}</obs>` : ""}
-          </ideProcesso>
-          <infoCPTrab>
+          <ideProc>
+            <nrProcTrab>${nrProcTrab || nrEvt}</nrProcTrab>
+            <perApurPgto>${perApurPgto}</perApurPgto>${s2501?.obsProc ? `
+            <obs>${s2501.obsProc}</obs>` : ""}
+          </ideProc>
+          <ideTrab>
             <cpfTrab>${cpfTrab}</cpfTrab>
-            <nmTrab>${nmTrab}</nmTrab>
-            <infoPgtoTotGeral>
-              <dtPgto>${dtPgto}</dtPgto>
-            </infoPgtoTotGeral>
-            <infoPgto>
-              <dtPgto>${dtPgto}</dtPgto>
-              ${hasIR ? `<infoIR>
-                <tpIR>${tpIR}</tpIR>
-                <baseIR>${fmtVal(baseIR)}</baseIR>
-                <impDevido>${fmtVal(impDevido)}</impDevido>
-              </infoIR>` : ""}
-              ${cpMensalXml ? `<infoCPSeg>
-${cpMensalXml}
-              </infoCPSeg>` : ""}
-              ${cpDecXml ? `<infoCPDecSeg>
-${cpDecXml}
-              </infoCPDecSeg>` : ""}${fgtsXml}
-            </infoPgto>
-          </infoCPTrab>
-        </evtCP>
+${calcTribXml}
+          </ideTrab>
+        </evtContProc>
       </eSocial>
     </evento>`;
   }).join("\n");

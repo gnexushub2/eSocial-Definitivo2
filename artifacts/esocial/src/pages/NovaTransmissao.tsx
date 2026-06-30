@@ -133,15 +133,19 @@ interface D25 {
   indRetif: string; nrRec: string; procEmi: string; verProc: string;
   tpInsc: string; nrInsc: string; nrProc: string; origem: string;
   obsProc: string;
+  // infoProcJud (obrigatório para origem 1 ou 3)
+  dtSent: string; ufVara: string; codMunic: string; idVara: string;
   cpfTrab: string; nmTrab: string; dtNascto: string; nis: string;
+  // infoContr
   matricula: string; tpContr: string; dtAdm: string; dtDeslig: string;
   mtvDeslig: string; indAvPrev: string; reconhVinculo: string;
-  // infoVinc extras
   reintegrado: string; reconhCateg: string; reconhNatAtiv: string; reconhMtvDeslig: string;
-  // infoCons
+  // infoCompl/infoVinc
+  tpRegTrab: string; tpRegPrev: string; codCateg: string;
+  // ideEstab/infoVlr (era infoCons)
   iniProc: string; fimProc: string; repercussao: string;
   indIndenSD: boolean; indIndenAbono: boolean;
-  // Bases de Cálculo unificadas (4.4 + 4.5 + grauExposicao)
+  // Bases de Cálculo unificadas
   bcBases: BcBase[];
 }
 type CpRow = { perRef: string; vrBcCP: string; vrCPSeg: string; vrCPEmp: string; vrCPSat: string };
@@ -163,10 +167,12 @@ interface D25o1 {
 const D25_DEF: D25 = {
   indRetif: "1", nrRec: "", procEmi: "1", verProc: "S-010-LO3-PR-1.0",
   tpInsc: "1", nrInsc: "", nrProc: "", origem: "1", obsProc: "",
+  dtSent: "", ufVara: "", codMunic: "", idVara: "",
   cpfTrab: "", nmTrab: "", dtNascto: "", nis: "",
   matricula: "", tpContr: "1", dtAdm: "", dtDeslig: "",
   mtvDeslig: "02", indAvPrev: "1", reconhVinculo: "N",
   reintegrado: "N", reconhCateg: "N", reconhNatAtiv: "N", reconhMtvDeslig: "N",
+  tpRegTrab: "1", tpRegPrev: "1", codCateg: "",
   iniProc: "", fimProc: "", repercussao: "3", indIndenSD: false, indIndenAbono: false,
   bcBases: [],
 };
