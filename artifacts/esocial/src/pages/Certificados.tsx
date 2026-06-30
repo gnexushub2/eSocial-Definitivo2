@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
   useListCertificates,
@@ -12,7 +13,7 @@ import {
   useDeleteCertificate,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, Trash2, Upload, Plus, X } from "lucide-react";
+import { ShieldCheck, Trash2, Upload, Plus, X, FlaskConical } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,36 @@ export default function Certificados() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", cnpj: "", password: "", pfxBase64: "" });
   const [fileName, setFileName] = useState("");
+  const [generatingTest, setGeneratingTest] = useState(false);
+
+  async function handleGenerateTest() {
+    setGeneratingTest(true);
+    try {
+      const res = await fetch("/api/certificates/generate-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? "Erro ao gerar certificado");
+      }
+      const data = await res.json() as { name: string; password: string };
+      await qc.invalidateQueries({ queryKey: getListCertificatesQueryKey() });
+      toast({
+        title: "Certificado de teste gerado",
+        description: `"${data.name}" — senha: ${data.password}`,
+      });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Erro ao gerar certificado",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingTest(false);
+    }
+  }
 
   const { data: certs, isLoading } = useListCertificates({
     query: { queryKey: getListCertificatesQueryKey() },
@@ -81,13 +112,24 @@ export default function Certificados() {
     <AppLayout
       title="Certificados Digitais"
       actions={
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-certificate">
-              <Plus className="h-4 w-4 mr-2" />
-              Adicionar Certificado
-            </Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleGenerateTest}
+            disabled={generatingTest}
+            data-testid="button-generate-test-cert"
+          >
+            <FlaskConical className="h-4 w-4 mr-2" />
+            {generatingTest ? "Gerando..." : "Gerar Certificado de Teste"}
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-certificate">
+                <Plus className="h-4 w-4 mr-2" />
+                Adicionar Certificado
+              </Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Novo Certificado A1</DialogTitle>
@@ -171,6 +213,7 @@ export default function Certificados() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       }
     >
       {isLoading ? (
@@ -189,11 +232,16 @@ export default function Certificados() {
             <Card key={cert.id} className="border-border" data-testid={`card-certificate-${cert.id}`}>
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-md bg-primary/10">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <div className="p-1.5 rounded-md bg-primary/10 shrink-0">
                       <ShieldCheck className="h-4 w-4 text-primary" />
                     </div>
-                    <CardTitle className="text-sm font-semibold">{cert.name}</CardTitle>
+                    <div className="min-w-0">
+                      <CardTitle className="text-sm font-semibold truncate">{cert.name}</CardTitle>
+                      {cert.name.startsWith("Certificado de Teste") && (
+                        <Badge variant="secondary" className="text-[10px] h-4 mt-0.5">TESTE</Badge>
+                      )}
+                    </div>
                   </div>
                   <Button
                     variant="ghost"

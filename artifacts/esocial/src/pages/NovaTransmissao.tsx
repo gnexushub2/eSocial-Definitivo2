@@ -1174,11 +1174,15 @@ export default function NovaTransmissao() {
   // Pre-fill escrituração from selected form
   useEffect(() => {
     if (!selectedForm) return;
+    // Prefer cnpjCliente, fall back to cnpjReclamada, then whatever was already in the field
+    const formCnpj = selectedForm.cnpjCliente || selectedForm.cnpjReclamada || "";
+    const resolvedCnpj = cnpj || formCnpj;
     set25(p => ({
       ...p,
-      nrInsc: cnpj || p.nrInsc,
+      nrInsc: resolvedCnpj || p.nrInsc,
       nrProc: selectedForm.numeroProcesso ?? p.nrProc,
       origem: mapOrigem(selectedForm.origemProcesso),
+      obsProc: selectedForm.observacoes ?? "",
       cpfTrab: selectedForm.cpfReclamante,
       nmTrab: selectedForm.nomeReclamante,
       dtNascto: selectedForm.dataNascimento ?? "",
@@ -1201,17 +1205,22 @@ export default function NovaTransmissao() {
       ),
       indAvPrev: mapAvPrev(selectedForm.avisoPrevio),
       reconhVinculo: selectedForm.reconhecimentoVinculo === "Sim" ? "S" : "N",
+      // infoCons period from form questionnaire
+      iniProc: selectedForm.competenciaInicial ?? "",
+      fimProc: selectedForm.competenciaFinal ?? "",
     }));
     set25o1(p => ({
       ...p,
-      nrInsc: cnpj || p.nrInsc,
+      nrInsc: resolvedCnpj || p.nrInsc,
       nrProc: selectedForm.numeroProcesso ?? p.nrProc,
+      obsProc: selectedForm.observacoes ?? "",
       cpfTrab: selectedForm.cpfReclamante,
       nmTrab: selectedForm.nomeReclamante,
       tpIR: selectedForm.irTipo ?? "1",
       baseIR: selectedForm.irBase ?? "",
       impDevido: selectedForm.irImpDevido ?? "",
     }));
+    if (formCnpj && !cnpj) setCnpj(formCnpj);
   }, [selectedForm?.id]);
 
   // When CNPJ changes, update nrInsc in both

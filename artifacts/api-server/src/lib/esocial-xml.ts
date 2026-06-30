@@ -342,9 +342,9 @@ export function generateS2500Xml(
             <nrInsc>${cnpj}</nrInsc>
           </ideEmpregador>
           <ideProcesso>
-            <nrProc>${nrProc || nrEvt}</nrProc>
-            <origem>${origem}</origem>
-            ${s2500?.obsProc ? `<obs>${s2500.obsProc}</obs>` : ""}
+            <nrProc>${nrProc}</nrProc>
+            <origem>${origem}</origem>${s2500?.obsProc ? `
+            <obs>${s2500.obsProc}</obs>` : ""}
           </ideProcesso>
           <dadosProcTrab>
             <cpfTrab>${cpfTrab}</cpfTrab>
@@ -544,11 +544,9 @@ export function generateS2501Xml(
                 <impDevido>${fmtVal(impDevido)}</impDevido>
               </infoIR>` : ""}
               ${cpMensalXml ? `<infoCPSeg>
-                <dtPgto>${dtPgto}</dtPgto>
 ${cpMensalXml}
               </infoCPSeg>` : ""}
               ${cpDecXml ? `<infoCPDecSeg>
-                <dtPgto>${dtPgto}</dtPgto>
 ${cpDecXml}
               </infoCPDecSeg>` : ""}${fgtsXml}
             </infoPgto>
