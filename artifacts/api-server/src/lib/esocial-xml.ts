@@ -329,8 +329,8 @@ export function generateS2500Xml(
       ? `\n            <nrRec>${nrRec}</nrRec>` : "";
 
     return `    <evento Id="${nrEvt}">
-      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtProCTrab/v03_01_00">
-        <evtProCTrab Id="${nrEvt}">
+      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtProcTrab/v_S_01_03_00">
+        <evtProcTrab Id="${nrEvt}">
           <ideEvento>
             <indRetif>${indRetif}</indRetif>${retifXml}
             <tpAmb>${tpAmb}</tpAmb>
@@ -376,7 +376,7 @@ export function generateS2500Xml(
               ${s2500.indIndenAbono === "S" ? "<indIndenAbono>S</indIndenAbono>" : ""}
             </infoCons>` : ""}${infoAgNocivoXml}${infoBCFGTSXml}${infoBCFGTSDecXml}${infoCPXml}${infoCPDecXml}
           </dadosProcTrab>
-        </evtProCTrab>
+        </evtProcTrab>
       </eSocial>
     </evento>`;
   }).join("\n");
@@ -514,7 +514,7 @@ export function generateS2501Xml(
     const nmTrab  = s2501?.nmTrab ?? (emp?.nome ?? "");
 
     return `    <evento Id="${nrEvt}">
-      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtCP/v03_01_00">
+      <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtCP/v_S_01_03_00">
         <evtCP Id="${nrEvt}">
           <ideEvento>
             <indRetif>${indRetif}</indRetif>${retifXml}

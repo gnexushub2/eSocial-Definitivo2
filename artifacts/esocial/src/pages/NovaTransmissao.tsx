@@ -587,16 +587,19 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         </Campo>
         <Campo label="Tipo de Contrato" req>
           <Sel value={d25.tpContr} onChange={v => u("tpContr", v)}>
-            <SelectItem value="1">1 — Empregado Geral (CLT, prazo indeterminado)</SelectItem>
-            <SelectItem value="2">2 — Empregado prazo determinado</SelectItem>
-            <SelectItem value="3">3 — Trabalhador avulso portuário</SelectItem>
-            <SelectItem value="4">4 — Trabalhador avulso não portuário</SelectItem>
-            <SelectItem value="5">5 — Contrib. individual — Diretor sem FGTS</SelectItem>
-            <SelectItem value="6">6 — Contrib. individual — Diretor com FGTS</SelectItem>
-            <SelectItem value="7">7 — Contrib. individual — Autônomo</SelectItem>
-            <SelectItem value="11">11 — Empregado intermitente</SelectItem>
-            <SelectItem value="12">12 — Aprendiz</SelectItem>
-            <SelectItem value="13">13 — Doméstico</SelectItem>
+            <SelectItem value="1">1 — Empregado — Geral (inclusive doméstico e rural)</SelectItem>
+            <SelectItem value="2">2 — Trabalhador avulso portuário</SelectItem>
+            <SelectItem value="3">3 — Trabalhador avulso não portuário</SelectItem>
+            <SelectItem value="4">4 — Contrib. Individual — Diretor sem FGTS</SelectItem>
+            <SelectItem value="5">5 — Contrib. Individual — Diretor com FGTS</SelectItem>
+            <SelectItem value="6">6 — Contrib. Individual — Transportador rodoviário</SelectItem>
+            <SelectItem value="7">7 — Trabalhador com vínculo formalizado em período anterior ao eSocial</SelectItem>
+            <SelectItem value="8">8 — Trabalhador temporário</SelectItem>
+            <SelectItem value="9">9 — Aprendiz</SelectItem>
+            <SelectItem value="10">10 — Trabalhador Rural — Empregado</SelectItem>
+            <SelectItem value="11">11 — Trabalhador Rural — Imóvel Rural (Safrista)</SelectItem>
+            <SelectItem value="12">12 — Doméstico</SelectItem>
+            <SelectItem value="13">13 — Intermitente</SelectItem>
           </Sel>
         </Campo>
         <Campo label="Data de Admissão" req>
@@ -1574,7 +1577,7 @@ export default function NovaTransmissao() {
             <FGTSBanner incidencia={selectedForm?.incidenciaFGTS} />
             <div className="rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-muted-foreground">
               Todos os campos abaixo correspondem exatamente ao layout oficial do evento{" "}
-              <span className="font-semibold text-foreground">{eventType === "S2500" ? "S-2500 (evtProCTrab)" : "S-2501 (evtCP)"}</span>{" "}
+              <span className="font-semibold text-foreground">{eventType === "S2500" ? "S-2500 (evtProcTrab)" : "S-2501 (evtCP)"}</span>{" "}
               no eSocial. Os dados foram pré-preenchidos a partir do formulário e podem ser editados.
             </div>
             {eventType === "S2500"
@@ -1609,7 +1612,7 @@ export default function NovaTransmissao() {
               {/* Summary */}
               <div className="rounded-lg bg-muted/30 border p-4 space-y-2 text-sm">
                 <p className="font-semibold mb-3">Resumo da Escrituração</p>
-                <div className="flex justify-between"><span className="text-muted-foreground">Evento</span><span className="font-medium">{eventType === "S2500" ? "S-2500 (evtProCTrab)" : "S-2501 (evtCP)"}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Evento</span><span className="font-medium">{eventType === "S2500" ? "S-2500 (evtProcTrab)" : "S-2501 (evtCP)"}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">CNPJ Empregador</span><span className="font-mono text-xs">{(eventType === "S2500" ? d25.nrInsc : d25o1.nrInsc) || cnpj}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Processo</span><span>{(eventType === "S2500" ? d25.nrProc : d25o1.nrProc) || "—"}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Trabalhador</span><span>{(eventType === "S2500" ? d25.nmTrab : d25o1.nmTrab) || "—"}</span></div>
