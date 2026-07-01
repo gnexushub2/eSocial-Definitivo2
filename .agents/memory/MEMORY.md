@@ -1,0 +1,2 @@
+- [eSocial S-2500/S-2501 schema v_S_01_03_00](esocial-xsd-schema.md) — key element renames/restructuring vs old schema; consult before touching esocial-xml.ts generators.
+- [OpenAPI vs DB schema field drift](openapi-db-field-drift.md) — DB schema (Drizzle) can have fields not exposed in openapi.yaml; always check openapi.yaml as the source of truth for generated types, not the raw DB schema file.

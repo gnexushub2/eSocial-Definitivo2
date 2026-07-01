@@ -219,6 +219,20 @@ function mapOrigem(v?: string | null): string {
   if (/rescis/i.test(v)) return "5";
   return "1";
 }
+function mapTpRegTrab(v?: string | null): string {
+  if (!v) return "1";
+  if (/^[123]$/.test(v)) return v;
+  if (/estatut/i.test(v)) return "2";
+  if (/especial/i.test(v)) return "3";
+  return "1";
+}
+function mapTpRegPrev(v?: string | null): string {
+  if (!v) return "1";
+  if (/^[123]$/.test(v)) return v;
+  if (/RPPS/i.test(v)) return "2";
+  if (/pr[oó]prio/i.test(v)) return "3";
+  return "1";
+}
 
 // ─── UI helpers ───────────────────────────────────────────────────────────────
 function StepIndicator({ current }: { current: number }) {
@@ -561,6 +575,22 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         <Campo label="Observação" full>
           <Input value={d25.obsProc} onChange={e => u("obsProc", e.target.value)} placeholder="Observação referente ao processo (opcional)" className="h-9 text-sm" />
         </Campo>
+        {(d25.origem === "1" || d25.origem === "3") && (
+          <>
+            <Campo label="Data da Sentença/Homologação" req>
+              <Input value={d25.dtSent} onChange={e => u("dtSent", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+            </Campo>
+            <Campo label="UF da Vara" req>
+              <Input value={d25.ufVara} onChange={e => u("ufVara", e.target.value.toUpperCase())} placeholder="Ex: SP" maxLength={2} className="h-9 text-sm" />
+            </Campo>
+            <Campo label="Código do Município (IBGE)" req>
+              <Input value={d25.codMunic} onChange={e => u("codMunic", e.target.value)} placeholder="Ex: 3550308" maxLength={7} className="h-9 text-sm" />
+            </Campo>
+            <Campo label="Identificação da Vara" req>
+              <Input value={d25.idVara} onChange={e => u("idVara", e.target.value)} placeholder="Ex: 0001" className="h-9 text-sm" />
+            </Campo>
+          </>
+        )}
       </Secao>
 
       <Secao n="4.1" title="Dados do Processo Trabalhista — Identificação do Trabalhador">
@@ -663,6 +693,27 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
             <SelectItem value="S">S — Sim</SelectItem>
           </Sel>
         </Campo>
+        <Campo label="Código da Categoria">
+          <Input value={d25.codCateg} onChange={e => u("codCateg", e.target.value)} placeholder="Ex: 101" className="h-9 text-sm" />
+        </Campo>
+        {d25.tpContr !== "6" && (
+          <>
+            <Campo label="Tipo de Regime Trabalhista" req>
+              <Sel value={d25.tpRegTrab} onChange={v => u("tpRegTrab", v)}>
+                <SelectItem value="1">1 — CLT</SelectItem>
+                <SelectItem value="2">2 — Estatutário</SelectItem>
+                <SelectItem value="3">3 — Legislação especial</SelectItem>
+              </Sel>
+            </Campo>
+            <Campo label="Tipo de Regime Previdenciário" req>
+              <Sel value={d25.tpRegPrev} onChange={v => u("tpRegPrev", v)}>
+                <SelectItem value="1">1 — RGPS</SelectItem>
+                <SelectItem value="2">2 — RPPS</SelectItem>
+                <SelectItem value="3">3 — Regime Próprio de Previdência Social</SelectItem>
+              </Sel>
+            </Campo>
+          </>
+        )}
         <Campo label="Reconhec. de motivo de desligamento diferente?">
           <Sel value={d25.reconhMtvDeslig} onChange={v => u("reconhMtvDeslig", v)}>
             <SelectItem value="N">N — Não</SelectItem>
@@ -1217,6 +1268,12 @@ export default function NovaTransmissao() {
       // infoCons period from form questionnaire
       iniProc: selectedForm.competenciaInicial ?? "",
       fimProc: selectedForm.competenciaFinal ?? "",
+      // infoProcJud (dados da vara judicial)
+      dtSent: selectedForm.dataSentencaHomologacao ?? p.dtSent,
+      ufVara: selectedForm.uf ?? p.ufVara,
+      idVara: selectedForm.vara ?? p.idVara,
+      tpRegTrab: mapTpRegTrab(selectedForm.regimeTrabalhista),
+      tpRegPrev: mapTpRegPrev(selectedForm.regimePrevidenciario),
     }));
     set25o1(p => ({
       ...p,
@@ -1282,6 +1339,13 @@ export default function NovaTransmissao() {
       repercussao: d25.repercussao || undefined,
       indIndenSD: d25.indIndenSD ? "S" : "N",
       indIndenAbono: d25.indIndenAbono ? "S" : "N",
+      dtSent: d25.dtSent || undefined,
+      ufVara: d25.ufVara || undefined,
+      codMunic: d25.codMunic || undefined,
+      idVara: d25.idVara || undefined,
+      tpRegTrab: d25.tpRegTrab || undefined,
+      tpRegPrev: d25.tpRegPrev || undefined,
+      codCateg: d25.codCateg || undefined,
       infoBCFGTS: d25.bcBases
         .filter(r => parseFlt(r.vrBcFGTS) > 0)
         .map(r => ({ perRef: r.perRef, vrBcFGTS: parseFlt(r.vrBcFGTS) })),
