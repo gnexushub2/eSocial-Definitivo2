@@ -234,6 +234,34 @@ function mapTpRegPrev(v?: string | null): string {
   return "1";
 }
 
+// Converte o JSON de "competenciaValores" preenchido na Etapa 5 do formulário do
+// cliente (Formulario.tsx) para as linhas de Bases de Cálculo usadas na escrituração.
+function parseCompetenciaValoresToBcBases(raw?: string | null): BcBase[] {
+  if (!raw) return [];
+  let parsed: Record<string, {
+    baseCP?: string; baseCPDecimoTerceiro?: string;
+    preencherFGTS?: boolean; baseFGTS?: string;
+  }>;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  return Object.keys(parsed)
+    .sort()
+    .map(perRef => {
+      const v = parsed[perRef];
+      return {
+        perRef,
+        vrBcCP: v.baseCP ?? "",
+        vrBcCPDec: v.baseCPDecimoTerceiro ?? "",
+        grauExposicao: "",
+        vrBcFGTS: v.preencherFGTS ? (v.baseFGTS ?? "") : "",
+      };
+    })
+    .filter(row => row.vrBcCP || row.vrBcCPDec || row.vrBcFGTS);
+}
+
 // ─── UI helpers ───────────────────────────────────────────────────────────────
 function StepIndicator({ current }: { current: number }) {
   return (
@@ -1274,6 +1302,8 @@ export default function NovaTransmissao() {
       idVara: selectedForm.vara ?? p.idVara,
       tpRegTrab: mapTpRegTrab(selectedForm.regimeTrabalhista),
       tpRegPrev: mapTpRegPrev(selectedForm.regimePrevidenciario),
+      // Bases de cálculo por competência preenchidas no formulário do cliente (Etapa 5)
+      bcBases: p.bcBases.length > 0 ? p.bcBases : parseCompetenciaValoresToBcBases(selectedForm.competenciaValores),
     }));
     set25o1(p => ({
       ...p,
