@@ -21,7 +21,6 @@ import EmpresaFormulario from "@/pages/EmpresaFormulario";
 import AdminClientes from "@/pages/AdminClientes";
 import AdminEscritorios from "@/pages/AdminEscritorios";
 import EscritorioView from "@/pages/EscritorioView";
-import LandingPage from "@/pages/LandingPage";
 import AdminConfig from "@/pages/AdminConfig";
 
 const queryClient = new QueryClient({
@@ -43,8 +42,7 @@ function AppRouter() {
   }
 
   if (!user) {
-    if (location === "/login") return <Login />;
-    return <LandingPage />;
+    return <Login />;
   }
 
   // Empresa users: only see the form filling interface

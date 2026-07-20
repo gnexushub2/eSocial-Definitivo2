@@ -1,6 +1,5 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import gnexusLogoDark from "@assets/e74455fc-e940-4e33-8633-cd0afff8bb2b_1779237841881.jpg";
 import {
   LayoutDashboard,
   Building2,
@@ -12,12 +11,10 @@ import {
   LogOut,
   Briefcase,
   Settings,
+  Scale,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const mainNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "colaborador"] },
@@ -37,14 +34,6 @@ const adminNavItems = [
 export default function Sidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const [customLogo, setCustomLogo] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch(`${BASE}/api/settings/logo`, { credentials: "include" })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: { logo: string | null } | null) => { if (data?.logo) setCustomLogo(data.logo); })
-      .catch(() => {});
-  }, []);
 
   const role = user?.role ?? "colaborador";
 
@@ -60,11 +49,9 @@ export default function Sidebar() {
         href={item.href}
         className={cn(
           "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-          item.highlight
-            ? "bg-primary text-primary-foreground hover:bg-primary/90 mt-2"
-            : isActive
-            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          isActive
+            ? "bg-amber-500/15 text-amber-400 border border-amber-500/20"
+            : "text-sidebar-foreground/60 hover:bg-white/5 hover:text-sidebar-foreground/90"
         )}
       >
         <Icon className="h-4 w-4 shrink-0" />
@@ -75,17 +62,18 @@ export default function Sidebar() {
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-sidebar border-r border-sidebar-border">
-      <div className="flex h-20 items-center justify-center px-3 border-b border-sidebar-border">
-        {customLogo ? (
-          <img src={customLogo} alt="Logo" className="h-12 w-auto object-contain" />
-        ) : (
-          <img
-            src={gnexusLogoDark}
-            alt="GNexus Solution"
-            className="h-12 w-auto object-contain"
-            style={{ mixBlendMode: "screen" }}
-          />
-        )}
+      {/* Logo area */}
+      <div className="flex h-16 items-center gap-3 px-4 border-b border-sidebar-border">
+        <div
+          className="h-8 w-8 rounded flex items-center justify-center flex-shrink-0"
+          style={{ background: "hsl(38,75%,45%)" }}
+        >
+          <Scale className="h-4 w-4 text-white" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sidebar-foreground text-xs font-bold leading-none truncate">Peixoto e Cury</p>
+          <p className="text-sidebar-foreground/40 text-[10px] leading-none mt-0.5">Advogados</p>
+        </div>
       </div>
 
       <nav className="flex-1 py-4 px-3 space-y-0.5 overflow-y-auto">
@@ -96,11 +84,12 @@ export default function Sidebar() {
           <Link
             href="/nova-transmissao"
             className={cn(
-              "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors mt-2",
+              "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-semibold transition-colors mt-3",
               location.startsWith("/nova-transmissao")
-                ? "bg-primary/90 text-primary-foreground"
-                : "bg-primary text-primary-foreground hover:bg-primary/90"
+                ? "opacity-90"
+                : "hover:opacity-90"
             )}
+            style={{ background: "hsl(38,75%,45%)", color: "#fff" }}
           >
             <PlusCircle className="h-4 w-4 shrink-0" />
             Nova Transmissão
@@ -110,8 +99,8 @@ export default function Sidebar() {
         {/* Admin section */}
         {role === "admin" && (
           <>
-            <div className="pt-3 pb-1 px-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Administração</p>
+            <div className="pt-4 pb-1 px-1">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/30">Administração</p>
             </div>
             {adminNavItems.map(renderItem)}
           </>
@@ -119,29 +108,32 @@ export default function Sidebar() {
       </nav>
 
       {/* User info + logout */}
-      <div className="px-3 pb-4 space-y-2">
-        <div className="rounded-md bg-sidebar-accent/50 px-3 py-2.5">
-          <p className="text-xs font-medium text-sidebar-foreground/60 mb-1">Ambiente</p>
+      <div className="px-3 pb-4 space-y-2 border-t border-sidebar-border pt-3">
+        <div className="rounded-md bg-white/4 px-3 py-2">
+          <p className="text-[10px] font-medium text-sidebar-foreground/40 mb-1 uppercase tracking-wider">Ambiente</p>
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-400"></span>
-            <p className="text-xs text-sidebar-foreground/80">Homologação</p>
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+            <p className="text-xs text-sidebar-foreground/60">Homologação</p>
           </div>
         </div>
         {user && (
           <div className="flex items-center gap-2 px-1">
-            <div className="h-7 w-7 rounded-full bg-sidebar-accent flex items-center justify-center text-xs font-bold text-sidebar-foreground/80 shrink-0">
+            <div
+              className="h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+              style={{ background: "hsl(38,75%,45%)" }}
+            >
               {user.name.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-sidebar-foreground/80 truncate">{user.name}</p>
-              <p className="text-xs text-sidebar-foreground/50 truncate">
+              <p className="text-[10px] text-sidebar-foreground/40 truncate">
                 {user.role === "admin" ? "Administrador" : user.role === "empresa" ? "Empresa" : "Colaborador"}
               </p>
             </div>
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-sidebar-foreground/50 hover:text-sidebar-foreground shrink-0"
+              className="h-7 w-7 text-sidebar-foreground/40 hover:text-sidebar-foreground shrink-0"
               title="Sair"
               onClick={logout}
             >
@@ -149,7 +141,6 @@ export default function Sidebar() {
             </Button>
           </div>
         )}
-        <p className="text-[10px] text-sidebar-foreground/25 text-center pt-1">GNexus Solution</p>
       </div>
     </aside>
   );
