@@ -258,6 +258,8 @@ export interface ProcessForm {
   /** @nullable */
   vara?: string | null;
   /** @nullable */
+  codMunicipio?: string | null;
+  /** @nullable */
   razaoSocialSindicato?: string | null;
   /** @nullable */
   cnpjSindicato?: string | null;
@@ -401,6 +403,7 @@ export interface ProcessFormInput {
   comarca?: string;
   uf?: string;
   vara?: string;
+  codMunicipio?: string;
   razaoSocialSindicato?: string;
   cnpjSindicato?: string;
   razaoSocialCliente?: string;

@@ -81,6 +81,7 @@ type FormData = {
   responsabilidadeSubsidiaria: string;
   tipoInscricaoResponsavel: string;
   numeroInscricaoResponsavel: string;
+  codMunicipio: string;   // Código IBGE do município da vara (7 dígitos)
   // Etapa 2
   cpfTrabalhador: string;
   nomeTrabalhador: string;
@@ -138,7 +139,7 @@ const empty: FormData = {
   cliente: "", escritorioInformante: "",
   origemProcesso: "", numeroProcesso: "", temObservacoes: "", observacoes: "",
   dataDecisao: "", transitoJulgado: "", responsabilidadeSubsidiaria: "",
-  tipoInscricaoResponsavel: "", numeroInscricaoResponsavel: "",
+  tipoInscricaoResponsavel: "", numeroInscricaoResponsavel: "", codMunicipio: "",
   cpfTrabalhador: "", nomeTrabalhador: "", dataNascimento: "",
   possuiNisPis: "", nisPis: "",
   reconhecimentoVinculo: "", matriculaExiste: "", matricula: "",
@@ -724,6 +725,11 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
             <Field label="O trânsito em julgado ocorreu?" num={5}>
               <YesNo value={form.transitoJulgado} onChange={set("transitoJulgado")} />
             </Field>
+            {form.origemProcesso === "Processo Judicial Trabalhista" && (
+              <Field label="Código IBGE do município da vara" hint="7 dígitos — ex: 3550308 para São Paulo">
+                <TextInput value={form.codMunicipio} onChange={set("codMunicipio")} placeholder="3550308" />
+              </Field>
+            )}
             <Field label="Existe responsabilidade indireta/subsidiária?" num={6}>
               <YesNo value={form.responsabilidadeSubsidiaria} onChange={set("responsabilidadeSubsidiaria")} />
             </Field>

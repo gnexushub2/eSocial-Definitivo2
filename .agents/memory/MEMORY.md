@@ -1,3 +1,4 @@
 - [eSocial S-2500/S-2501 schema v_S_01_03_00](esocial-xsd-schema.md) — key element renames/restructuring vs old schema; consult before touching esocial-xml.ts generators.
 - [OpenAPI vs DB schema field drift](openapi-db-field-drift.md) — DB schema (Drizzle) can have fields not exposed in openapi.yaml; always check openapi.yaml as the source of truth for generated types, not the raw DB schema file.
 - [eSocial client form → transmission data flow](esocial-form-to-transmission-datagap.md) — client-collected per-competência data isn't auto-wired into escrituração; new fields need explicit mapping.
+- [api-client-react type rebuild chain](api-client-react-rebuild.md) — adding a field to DB/OpenAPI requires rebuilding lib/api-client-react (tsc --project) before esocial frontend sees the new type.

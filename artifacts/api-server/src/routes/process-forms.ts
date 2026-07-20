@@ -132,6 +132,7 @@ router.post("/process-forms", async (req, res): Promise<void> => {
     comarca:                    b.comarca                    ?? null,
     uf:                         b.uf                         ?? null,
     vara:                       b.vara                       ?? null,
+    codMunicipio:               b.codMunicipio               ?? null,
     razaoSocialSindicato:       b.razaoSocialSindicato       ?? null,
     cnpjSindicato:              b.cnpjSindicato              ?? null,
     razaoSocialCliente:         b.razaoSocialCliente         ?? null,

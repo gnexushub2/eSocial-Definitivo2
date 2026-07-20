@@ -93,6 +93,7 @@ export const processFormsTable = pgTable("process_forms", {
   comarca: text("comarca"),
   uf: text("uf"),
   vara: text("vara"),
+  codMunicipio: text("cod_municipio"),
   razaoSocialSindicato: text("razao_social_sindicato"),
   cnpjSindicato: text("cnpj_sindicato"),
   razaoSocialCliente: text("razao_social_cliente"),

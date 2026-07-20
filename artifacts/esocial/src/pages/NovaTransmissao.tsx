@@ -1299,6 +1299,7 @@ export default function NovaTransmissao() {
       // infoProcJud (dados da vara judicial)
       dtSent: selectedForm.dataSentencaHomologacao ?? p.dtSent,
       ufVara: selectedForm.uf ?? p.ufVara,
+      codMunic: selectedForm.codMunicipio ?? p.codMunic,
       idVara: selectedForm.vara ?? p.idVara,
       tpRegTrab: mapTpRegTrab(selectedForm.regimeTrabalhista),
       tpRegPrev: mapTpRegPrev(selectedForm.regimePrevidenciario),
@@ -1376,6 +1377,7 @@ export default function NovaTransmissao() {
       tpRegTrab: d25.tpRegTrab || undefined,
       tpRegPrev: d25.tpRegPrev || undefined,
       codCateg: d25.codCateg || undefined,
+      tpInscEmpregador: d25.tpInsc || undefined,
       infoBCFGTS: d25.bcBases
         .filter(r => parseFlt(r.vrBcFGTS) > 0)
         .map(r => ({ perRef: r.perRef, vrBcFGTS: parseFlt(r.vrBcFGTS) })),
@@ -1421,6 +1423,7 @@ export default function NovaTransmissao() {
       vrBcFGTS:  d25o1.temFGTS ? parseFlt(d25o1.vrBcFGTS) : undefined,
       vrFGTS:    d25o1.temFGTS ? parseFlt(d25o1.vrFGTS) : undefined,
       tributacoes: (d25o1.tributacoes ?? []).length > 0 ? (d25o1.tributacoes ?? []) : undefined,
+      tpInscEmpregador: d25o1.tpInsc || undefined,
     } : undefined;
 
     createTransmission.mutate({

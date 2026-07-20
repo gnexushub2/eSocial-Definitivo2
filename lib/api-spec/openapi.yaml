@@ -834,6 +834,8 @@ components:
           type: ["string", "null"]
         vara:
           type: ["string", "null"]
+        codMunicipio:
+          type: ["string", "null"]
         razaoSocialSindicato:
           type: ["string", "null"]
         cnpjSindicato:
@@ -1000,6 +1002,8 @@ components:
         uf:
           type: string
         vara:
+          type: string
+        codMunicipio:
           type: string
         razaoSocialSindicato:
           type: string

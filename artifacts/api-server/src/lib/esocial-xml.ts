@@ -83,10 +83,13 @@ export interface S2500Data {
   // Legado: tabela unificada
   competencias?: S2500Competencia[];
 
-  // ── Controle ──────────────────────────────────────────────────────────────
+  // ── Controle de emissão ───────────────────────────────────────────────────
   indRetif?: string;
   nrRec?: string;
   tpAmb?: string;
+  procEmi?: string;           // "1"=app empregador "2"=app gov (default "1")
+  verProc?: string;           // versão do processo (default "1.0")
+  tpInscEmpregador?: string;  // "1"=CNPJ "2"=CPF — usado em ideEmpregador/ideEstab/ideTransmissor
 }
 
 // ─── S-2501 input ──────────────────────────────────────────────────────────
@@ -130,6 +133,9 @@ export interface S2501Data {
   vrFGTS?: number;
   indRetif?: string;
   nrRec?: string;
+  procEmi?: string;           // "1"=app empregador "2"=app gov (default "1")
+  verProc?: string;           // versão do processo (default "1.0")
+  tpInscEmpregador?: string;  // "1"=CNPJ "2"=CPF (default "1")
 }
 
 // ─── helpers ───────────────────────────────────────────────────────────────
@@ -235,10 +241,13 @@ export function generateS2500Xml(
   employees: Employee[],
   s2500?: S2500Data,
 ): string {
-  const cnpj    = cleanCnpj(transmission.cnpjEmpregador);
-  const tpAmb   = (s2500?.tpAmb ?? transmission.ambiente) === "producao" ? "1" : "2";
-  const indRetif = (s2500?.indRetif === "Retificação" || s2500?.indRetif === "2") ? "2" : "1";
-  const nrRec    = s2500?.nrRec ?? "";
+  const cnpj      = cleanCnpj(transmission.cnpjEmpregador);
+  const tpAmb     = (s2500?.tpAmb ?? transmission.ambiente) === "producao" ? "1" : "2";
+  const indRetif  = (s2500?.indRetif === "Retificação" || s2500?.indRetif === "2") ? "2" : "1";
+  const nrRec     = s2500?.nrRec ?? "";
+  const procEmi   = s2500?.procEmi ?? "1";
+  const verProc   = s2500?.verProc ?? "1.0";
+  const tpInscEmp = s2500?.tpInscEmpregador ?? "1";
   const nrProcTrab = s2500?.nrProc ?? "";
   const origem     = origemCode(s2500?.origemCode ?? s2500?.origem);
   const origNum    = parseInt(origem, 10);
@@ -394,11 +403,11 @@ ${idePeriodosXml}` : ""}
           <ideEvento>
             <indRetif>${indRetif}</indRetif>${retifXml}
             <tpAmb>${tpAmb}</tpAmb>
-            <procEmi>1</procEmi>
-            <verProc>1.0</verProc>
+            <procEmi>${procEmi}</procEmi>
+            <verProc>${verProc}</verProc>
           </ideEvento>
           <ideEmpregador>
-            <tpInsc>1</tpInsc>
+            <tpInsc>${tpInscEmp}</tpInsc>
             <nrInsc>${cnpj}</nrInsc>
           </ideEmpregador>
           <infoProcesso>
@@ -421,7 +430,7 @@ ${idePeriodosXml}` : ""}
               <matricula>${matricula}</matricula>` : ""}${codCateg ? `
               <codCateg>${codCateg}</codCateg>` : ""}${infoComplXml}
               <ideEstab>
-                <tpInsc>1</tpInsc>
+                <tpInsc>${tpInscEmp}</tpInsc>
                 <nrInsc>${cnpj}</nrInsc>${infoVlrXml}
               </ideEstab>
             </infoContr>
@@ -435,11 +444,11 @@ ${idePeriodosXml}` : ""}
 <eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v01_01_00">
   <envioLoteEventos grupo="1">
     <ideEmpregador>
-      <tpInsc>1</tpInsc>
+      <tpInsc>${tpInscEmp}</tpInsc>
       <nrInsc>${cnpj}</nrInsc>
     </ideEmpregador>
     <ideTransmissor>
-      <tpInsc>1</tpInsc>
+      <tpInsc>${tpInscEmp}</tpInsc>
       <nrInsc>${cnpj}</nrInsc>
     </ideTransmissor>
     <eventos>
@@ -455,12 +464,15 @@ export function generateS2501Xml(
   employees: Employee[],
   s2501?: S2501Data,
 ): string {
-  const cnpj     = cleanCnpj(transmission.cnpjEmpregador);
-  const tpAmb    = transmission.ambiente === "producao" ? "1" : "2";
-  const indRetif = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
-  const nrRec    = s2501?.nrRec ?? "";
+  const cnpj       = cleanCnpj(transmission.cnpjEmpregador);
+  const tpAmb      = transmission.ambiente === "producao" ? "1" : "2";
+  const indRetif   = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
+  const nrRec      = s2501?.nrRec ?? "";
   const nrProcTrab = s2501?.nrProc ?? "";
   const perApurPgto = toMonthRef(s2501?.dtPgto ?? new Date().toISOString().slice(0, 7));
+  const procEmi    = s2501?.procEmi ?? "1";
+  const verProc    = s2501?.verProc ?? "1.0";
+  const tpInscEmp  = s2501?.tpInscEmpregador ?? "1";
 
   const tributacoes: S2501TribRow[] = s2501?.tributacoes ?? [];
 
@@ -476,11 +488,60 @@ export function generateS2501Xml(
   const retifXml = indRetif === "2" && nrRec
     ? `\n            <nrRec>${nrRec}</nrRec>` : "";
 
+  // ── infoIR — quando há incidência de IRRF ───────────────────────────────
+  const buildInfoIRXml = (): string => {
+    if (!s2501?.tpIR) return "";
+    const tpIR = tpIRCode(s2501.tpIR);
+    const vrRendTrib = fmtVal(s2501.baseIR ?? 0);
+    const vrIR = fmtVal(s2501.impDevido ?? 0);
+    return `
+            <infoIR>
+              <tpIR>${tpIR}</tpIR>
+              <vrRendTrib>${vrRendTrib}</vrRendTrib>
+              <vrIR>${vrIR}</vrIR>
+            </infoIR>`;
+  };
+
+  // ── infoCPSeg — CP mensal e 13º do segurado ─────────────────────────────
+  const buildInfoCPSegXml = (): string => {
+    const mensalRows: S2501CpMensal[] = s2501?.infoCPMensal ?? s2501?.cpMensal ?? [];
+    const decRows:    S2501CpMensal[] = s2501?.infoCPDec ?? [];
+    if (mensalRows.length === 0 && decRows.length === 0) return "";
+
+    const mapRow = (tag: string, r: S2501CpMensal) =>
+      `\n              <${tag}>
+                <perRef>${r.perRef}</perRef>
+                <vrBcCP>${fmtVal(r.vrBcCP ?? r.brBasCP ?? 0)}</vrBcCP>
+                <vrCPSeg>${fmtVal(r.vrCPSeg ?? r.vlrCPSeg ?? 0)}</vrCPSeg>
+                <vrCPEmp>${fmtVal(r.vrCPEmp ?? r.vlrCPEmp ?? 0)}</vrCPEmp>
+                <vrCPSat>${fmtVal(r.vrCPSat ?? r.vlrCPSat ?? 0)}</vrCPSat>
+              </${tag}>`;
+
+    const mensalXml = mensalRows.map(r => mapRow("infoCPMensal", r)).join("");
+    const decXml    = decRows.map(r => mapRow("infoCPDec", r)).join("");
+    return `
+            <infoCPSeg>${mensalXml}${decXml}
+            </infoCPSeg>`;
+  };
+
+  // ── infoFGTS ─────────────────────────────────────────────────────────────
+  const buildInfoFGTSXml = (): string => {
+    if (!s2501?.temFGTS || !s2501.dtArqBase) return "";
+    return `
+            <infoFGTS>
+              <dtArqBase>${toMonthRef(s2501.dtArqBase)}</dtArqBase>
+              <percFGTS>${s2501.percFGTS ?? "8"}</percFGTS>
+              <vrBcFGTS>${fmtVal(s2501.vrBcFGTS ?? 0)}</vrBcFGTS>
+              <vrFGTS>${fmtVal(s2501.vrFGTS ?? 0)}</vrFGTS>
+            </infoFGTS>`;
+  };
+
   const workerList = employees.length > 0 ? employees : [null];
 
   const eventosXml = workerList.map((emp, idx) => {
     const nrEvt   = `EVT${String(idx + 1).padStart(4, "0")}`;
     const cpfTrab = s2501?.cpfTrab ? cleanCpf(s2501.cpfTrab) : (emp ? cleanCpf(emp.cpf) : "");
+    const nmTrab  = s2501?.nmTrab ?? emp?.nome ?? "";
 
     // Build calcTrib entries (one per perRef)
     const calcTribXml = sortedPeriods.map(perRef => {
@@ -498,17 +559,21 @@ ${crContribXml}
             </calcTrib>`;
     }).join("\n");
 
+    const infoIRXml    = buildInfoIRXml();
+    const infoCPSegXml = buildInfoCPSegXml();
+    const infoFGTSXml  = buildInfoFGTSXml();
+
     return `    <evento Id="${nrEvt}">
       <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtContProc/v_S_01_03_00">
         <evtContProc Id="${nrEvt}">
           <ideEvento>
             <indRetif>${indRetif}</indRetif>${retifXml}
             <tpAmb>${tpAmb}</tpAmb>
-            <procEmi>1</procEmi>
-            <verProc>1.0</verProc>
+            <procEmi>${procEmi}</procEmi>
+            <verProc>${verProc}</verProc>
           </ideEvento>
           <ideEmpregador>
-            <tpInsc>1</tpInsc>
+            <tpInsc>${tpInscEmp}</tpInsc>
             <nrInsc>${cnpj}</nrInsc>
           </ideEmpregador>
           <ideProc>
@@ -517,8 +582,9 @@ ${crContribXml}
             <obs>${s2501.obsProc}</obs>` : ""}
           </ideProc>
           <ideTrab>
-            <cpfTrab>${cpfTrab}</cpfTrab>
-${calcTribXml}
+            <cpfTrab>${cpfTrab}</cpfTrab>${nmTrab ? `
+            <nmTrab>${nmTrab}</nmTrab>` : ""}${infoIRXml}${infoCPSegXml}${infoFGTSXml}${calcTribXml ? `
+${calcTribXml}` : ""}
           </ideTrab>
         </evtContProc>
       </eSocial>
@@ -529,11 +595,11 @@ ${calcTribXml}
 <eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v01_01_00">
   <envioLoteEventos grupo="2">
     <ideEmpregador>
-      <tpInsc>1</tpInsc>
+      <tpInsc>${tpInscEmp}</tpInsc>
       <nrInsc>${cnpj}</nrInsc>
     </ideEmpregador>
     <ideTransmissor>
-      <tpInsc>1</tpInsc>
+      <tpInsc>${tpInscEmp}</tpInsc>
       <nrInsc>${cnpj}</nrInsc>
     </ideTransmissor>
     <eventos>
