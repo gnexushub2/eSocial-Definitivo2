@@ -15,6 +15,8 @@ router.get("/api/relatorio/dados", async (req, res): Promise<void> => {
     escritorio = "",
     dataInicio = "",
     dataFim = "",
+    dataDecisaoInicio = "",
+    dataDecisaoFim = "",
     eventType = "",
     status = "",
   } = req.query as Record<string, string>;
@@ -22,12 +24,16 @@ router.get("/api/relatorio/dados", async (req, res): Promise<void> => {
   const conditions: SQL[] = [];
   if (cliente)    conditions.push(like(processFormsTable.cliente, `%${cliente}%`));
   if (escritorio) conditions.push(like(processFormsTable.escritorioInformante, `%${escritorio}%`));
+  // Filtro por data de criação do formulário
   if (dataInicio) conditions.push(gte(processFormsTable.createdAt, new Date(dataInicio)));
   if (dataFim) {
     const d = new Date(dataFim);
     d.setHours(23, 59, 59, 999);
     conditions.push(lte(processFormsTable.createdAt, d));
   }
+  // Filtro por data da decisão (campo texto "YYYY-MM-DD")
+  if (dataDecisaoInicio) conditions.push(gte(processFormsTable.dataDecisao, dataDecisaoInicio));
+  if (dataDecisaoFim)    conditions.push(lte(processFormsTable.dataDecisao, dataDecisaoFim));
 
   const rows = await db
     .select()
@@ -52,6 +58,12 @@ router.get("/api/relatorio/dados", async (req, res): Promise<void> => {
     const extra = safeJson(t?.extraData);
     const s2500 = extra.s2500 as Record<string, unknown> | undefined;
     const s2501 = extra.s2501 as Record<string, unknown> | undefined;
+    const isEscriturado = !!(t && (t.status === "sent" || t.status === "xml_generated" || t.protocoloEsocial));
+    // ISO datetime in Brasília-friendly format (UTC-3)
+    const dtImportacao = (() => {
+      const d = new Date(f.createdAt.getTime() - 3 * 60 * 60 * 1000);
+      return d.toISOString().slice(0, 16).replace("T", " ");
+    })();
     return {
       "ID Formulário": f.id,
       "ID Transmissão": t?.id ?? "",
@@ -63,15 +75,17 @@ router.get("/api/relatorio/dados", async (req, res): Promise<void> => {
       "CPF (Escrituração)": (s2500?.cpfTrab ?? s2501?.cpfTrab ?? f.cpfReclamante) as string,
       "Nº Processo": f.numeroProcesso ?? "",
       "Origem": f.origemProcesso ?? "",
+      "Data Decisão": f.dataDecisao ?? "",
       "Tipo Evento": t?.eventType ?? f.categoriaEvento ?? "",
       "Competência Inicial": f.competenciaInicial ?? "",
       "Competência Final": f.competenciaFinal ?? "",
+      "Escriturado": isEscriturado ? "Sim" : "Não",
       "Status Transmissão": t?.status ?? "Não transmitido",
       "Protocolo eSocial": t?.protocoloEsocial ?? "",
       "Consulta Status": t?.consultaStatus ?? "",
       "Ambiente": t?.ambiente ?? "",
       "CNPJ Empregador": t?.cnpjEmpregador ?? "",
-      "Data Formulário": f.createdAt.toISOString().slice(0, 10),
+      "Data/Hora Importação": dtImportacao,
       "Data Transmissão": t?.createdAt?.toISOString().slice(0, 10) ?? "",
       "Data Envio": t?.sentAt?.toISOString().slice(0, 10) ?? "",
     };

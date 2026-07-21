@@ -1706,7 +1706,7 @@ export default function NovaTransmissao() {
                   <Select value={certificateId ? String(certificateId) : ""} onValueChange={v => setCertificateId(Number(v))}>
                     <SelectTrigger><SelectValue placeholder="Selecione o certificado" /></SelectTrigger>
                     <SelectContent>
-                      {certs.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name} — {c.cnpj}</SelectItem>)}
+                      {certs.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name} — {c.cpf}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 )}
