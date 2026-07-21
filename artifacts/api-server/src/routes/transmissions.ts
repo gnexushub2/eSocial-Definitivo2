@@ -104,22 +104,7 @@ async function doTransmit(transmissionId: number): Promise<void> {
     let xmlS2500: string | null = null;
     let xmlS2501: string | null = null;
 
-    if (tx.eventType === "S2500" || tx.eventType === "S2500_S2501") {
-      xmlS2500 = generateS2500Xml(
-        tx,
-        employees,
-        extraData.s2500 as Parameters<typeof generateS2500Xml>[2],
-      );
-    }
-    if (tx.eventType === "S2501" || tx.eventType === "S2500_S2501") {
-      xmlS2501 = generateS2501Xml(
-        tx,
-        employees,
-        extraData.s2501 as Parameters<typeof generateS2501Xml>[2],
-      );
-    }
-
-    // Load certificate if available
+    // Load certificate first so cpf do procurador está disponível para os geradores de XML
     let certRow: typeof certificatesTable.$inferSelect | undefined;
     if (tx.certificateId) {
       const [found] = await db
@@ -127,6 +112,26 @@ async function doTransmit(transmissionId: number): Promise<void> {
         .from(certificatesTable)
         .where(eq(certificatesTable.id, tx.certificateId));
       certRow = found;
+    }
+
+    // CPF do procurador (pessoa física) — usado em <ideTransmissor> quando presente
+    const cpfTransmissor = certRow?.cpf ?? undefined;
+
+    if (tx.eventType === "S2500" || tx.eventType === "S2500_S2501") {
+      xmlS2500 = generateS2500Xml(
+        tx,
+        employees,
+        extraData.s2500 as Parameters<typeof generateS2500Xml>[2],
+        cpfTransmissor,
+      );
+    }
+    if (tx.eventType === "S2501" || tx.eventType === "S2500_S2501") {
+      xmlS2501 = generateS2501Xml(
+        tx,
+        employees,
+        extraData.s2501 as Parameters<typeof generateS2501Xml>[2],
+        cpfTransmissor,
+      );
     }
 
     // Sign and send only when a certificate is available
