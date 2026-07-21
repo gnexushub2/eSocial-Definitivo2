@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 export const certificatesTable = pgTable("certificates", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  cnpj: text("cnpj").notNull(),
+  cpf: text("cpf").notNull(),
   pfxBase64: text("pfx_base64").notNull(),
   password: text("password").notNull(),
   validUntil: text("valid_until"),

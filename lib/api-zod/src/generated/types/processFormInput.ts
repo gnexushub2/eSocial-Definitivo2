@@ -26,6 +26,7 @@ export interface ProcessFormInput {
   comarca?: string;
   uf?: string;
   vara?: string;
+  codMunicipio?: string;
   razaoSocialSindicato?: string;
   cnpjSindicato?: string;
   razaoSocialCliente?: string;

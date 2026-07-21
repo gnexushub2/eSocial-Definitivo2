@@ -8,7 +8,7 @@
 
 export interface CertificateInput {
   name: string;
-  cnpj: string;
+  cpf: string;
   /** Base64-encoded .pfx file content */
   pfxBase64: string;
   password: string;

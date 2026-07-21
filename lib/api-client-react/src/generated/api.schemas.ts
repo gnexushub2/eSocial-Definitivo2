@@ -12,7 +12,7 @@ export interface HealthStatus {
 export interface Certificate {
   id: number;
   name: string;
-  cnpj: string;
+  cpf: string;
   /** @nullable */
   validUntil: string | null;
   createdAt: string;
@@ -20,7 +20,7 @@ export interface Certificate {
 
 export interface CertificateInput {
   name: string;
-  cnpj: string;
+  cpf: string;
   /** Base64-encoded .pfx file content */
   pfxBase64: string;
   password: string;

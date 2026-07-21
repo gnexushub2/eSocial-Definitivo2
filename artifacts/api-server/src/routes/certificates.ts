@@ -15,7 +15,7 @@ router.get("/certificates", async (req, res): Promise<void> => {
   const safe = certs.map((c) => ({
     id: c.id,
     name: c.name,
-    cnpj: c.cnpj,
+    cpf: c.cpf,
     validUntil: c.validUntil ?? null,
     createdAt: c.createdAt.toISOString(),
   }));
@@ -28,15 +28,15 @@ router.post("/certificates", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { name, cnpj, pfxBase64, password } = parsed.data;
+  const { name, cpf, pfxBase64, password } = parsed.data;
   const [cert] = await db
     .insert(certificatesTable)
-    .values({ name, cnpj, pfxBase64, password })
+    .values({ name, cpf, pfxBase64, password })
     .returning();
   res.status(201).json({
     id: cert.id,
     name: cert.name,
-    cnpj: cert.cnpj,
+    cpf: cert.cpf,
     validUntil: cert.validUntil ?? null,
     createdAt: cert.createdAt.toISOString(),
   });
@@ -44,7 +44,7 @@ router.post("/certificates", async (req, res): Promise<void> => {
 
 router.post("/certificates/generate-test", async (req, res): Promise<void> => {
   try {
-    const cnpj = (req.body?.cnpj as string | undefined)?.replace(/\D/g, "") || "12345678000195";
+    const cpf = (req.body?.cpf as string | undefined)?.replace(/\D/g, "") || "12345678901";
     const password = "teste123";
 
     const keys = forge.pki.rsa.generateKeyPair(2048);
@@ -59,7 +59,7 @@ router.post("/certificates/generate-test", async (req, res): Promise<void> => {
     cert.validity.notAfter = expires;
 
     const attrs = [
-      { name: "commonName", value: cnpj },
+      { name: "commonName", value: cpf },
       { name: "organizationName", value: "Empresa Teste eSocial" },
       { name: "countryName", value: "BR" },
     ];
@@ -80,8 +80,8 @@ router.post("/certificates/generate-test", async (req, res): Promise<void> => {
     const [saved] = await db
       .insert(certificatesTable)
       .values({
-        name: `Certificado de Teste (${cnpj})`,
-        cnpj,
+        name: `Certificado de Teste (${cpf})`,
+        cpf,
         pfxBase64,
         password,
         validUntil: expires.toISOString().slice(0, 10),
@@ -91,7 +91,7 @@ router.post("/certificates/generate-test", async (req, res): Promise<void> => {
     res.status(201).json({
       id: saved.id,
       name: saved.name,
-      cnpj: saved.cnpj,
+      cpf: saved.cpf,
       validUntil: saved.validUntil ?? null,
       createdAt: saved.createdAt.toISOString(),
       password,

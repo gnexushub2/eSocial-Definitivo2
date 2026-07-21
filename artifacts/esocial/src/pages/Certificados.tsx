@@ -27,7 +27,7 @@ export default function Certificados() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", cnpj: "", password: "", pfxBase64: "" });
+  const [form, setForm] = useState({ name: "", cpf: "", password: "", pfxBase64: "" });
   const [fileName, setFileName] = useState("");
   const [generatingTest, setGeneratingTest] = useState(false);
 
@@ -70,7 +70,7 @@ export default function Certificados() {
         qc.invalidateQueries({ queryKey: getListCertificatesQueryKey() });
         toast({ title: "Certificado enviado com sucesso" });
         setOpen(false);
-        setForm({ name: "", cnpj: "", password: "", pfxBase64: "" });
+        setForm({ name: "", cpf: "", password: "", pfxBase64: "" });
         setFileName("");
       },
       onError: () => toast({ title: "Erro ao enviar certificado", variant: "destructive" }),
@@ -147,13 +147,13 @@ export default function Certificados() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="cert-cnpj">CNPJ do certificado</Label>
+                <Label htmlFor="cert-cpf">CPF do procurador</Label>
                 <Input
-                  id="cert-cnpj"
-                  data-testid="input-cert-cnpj"
-                  placeholder="00.000.000/0000-00"
-                  value={form.cnpj}
-                  onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
+                  id="cert-cpf"
+                  data-testid="input-cert-cpf"
+                  placeholder="000.000.000-00"
+                  value={form.cpf}
+                  onChange={(e) => setForm((f) => ({ ...f, cpf: e.target.value }))}
                   required
                 />
               </div>
@@ -256,8 +256,8 @@ export default function Certificados() {
               </CardHeader>
               <CardContent className="space-y-1.5">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">CNPJ</span>
-                  <span className="font-mono">{cert.cnpj}</span>
+                  <span className="text-muted-foreground">CPF Procurador</span>
+                  <span className="font-mono">{cert.cpf}</span>
                 </div>
                 {cert.validUntil && (
                   <div className="flex justify-between text-xs">

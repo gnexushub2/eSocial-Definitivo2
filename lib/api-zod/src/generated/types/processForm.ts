@@ -45,6 +45,8 @@ export interface ProcessForm {
   /** @nullable */
   vara?: string | null;
   /** @nullable */
+  codMunicipio?: string | null;
+  /** @nullable */
   razaoSocialSindicato?: string | null;
   /** @nullable */
   cnpjSindicato?: string | null;

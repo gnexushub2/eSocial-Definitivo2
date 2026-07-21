@@ -9,7 +9,7 @@
 export interface Certificate {
   id: number;
   name: string;
-  cnpj: string;
+  cpf: string;
   /** @nullable */
   validUntil: string | null;
   createdAt: string;

@@ -20,7 +20,7 @@ export const HealthCheckResponse = zod.object({
 export const ListCertificatesResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
-  cnpj: zod.string(),
+  cpf: zod.string(),
   validUntil: zod.string().nullable(),
   createdAt: zod.string(),
 });
@@ -31,7 +31,7 @@ export const ListCertificatesResponse = zod.array(ListCertificatesResponseItem);
  */
 export const UploadCertificateBody = zod.object({
   name: zod.string(),
-  cnpj: zod.string(),
+  cpf: zod.string(),
   pfxBase64: zod.string().describe("Base64-encoded .pfx file content"),
   password: zod.string(),
 });
@@ -247,6 +247,7 @@ export const ListProcessFormsResponseItem = zod.object({
   comarca: zod.string().nullish(),
   uf: zod.string().nullish(),
   vara: zod.string().nullish(),
+  codMunicipio: zod.string().nullish(),
   razaoSocialSindicato: zod.string().nullish(),
   cnpjSindicato: zod.string().nullish(),
   razaoSocialCliente: zod.string().nullish(),
@@ -335,6 +336,7 @@ export const CreateProcessFormBody = zod.object({
   comarca: zod.string().optional(),
   uf: zod.string().optional(),
   vara: zod.string().optional(),
+  codMunicipio: zod.string().optional(),
   razaoSocialSindicato: zod.string().optional(),
   cnpjSindicato: zod.string().optional(),
   razaoSocialCliente: zod.string().optional(),
@@ -424,6 +426,7 @@ export const GetProcessFormResponse = zod.object({
   comarca: zod.string().nullish(),
   uf: zod.string().nullish(),
   vara: zod.string().nullish(),
+  codMunicipio: zod.string().nullish(),
   razaoSocialSindicato: zod.string().nullish(),
   cnpjSindicato: zod.string().nullish(),
   razaoSocialCliente: zod.string().nullish(),
@@ -515,6 +518,7 @@ export const UpdateProcessFormBody = zod.object({
   comarca: zod.string().optional(),
   uf: zod.string().optional(),
   vara: zod.string().optional(),
+  codMunicipio: zod.string().optional(),
   razaoSocialSindicato: zod.string().optional(),
   cnpjSindicato: zod.string().optional(),
   razaoSocialCliente: zod.string().optional(),
@@ -597,6 +601,7 @@ export const UpdateProcessFormResponse = zod.object({
   comarca: zod.string().nullish(),
   uf: zod.string().nullish(),
   vara: zod.string().nullish(),
+  codMunicipio: zod.string().nullish(),
   razaoSocialSindicato: zod.string().nullish(),
   cnpjSindicato: zod.string().nullish(),
   razaoSocialCliente: zod.string().nullish(),

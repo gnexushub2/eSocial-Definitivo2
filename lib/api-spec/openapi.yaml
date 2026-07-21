@@ -462,13 +462,13 @@ components:
 
     Certificate:
       type: object
-      required: [id, name, cnpj, validUntil, createdAt]
+      required: [id, name, cpf, validUntil, createdAt]
       properties:
         id:
           type: integer
         name:
           type: string
-        cnpj:
+        cpf:
           type: string
         validUntil:
           type: ["string", "null"]
@@ -477,11 +477,11 @@ components:
 
     CertificateInput:
       type: object
-      required: [name, cnpj, pfxBase64, password]
+      required: [name, cpf, pfxBase64, password]
       properties:
         name:
           type: string
-        cnpj:
+        cpf:
           type: string
         pfxBase64:
           type: string
