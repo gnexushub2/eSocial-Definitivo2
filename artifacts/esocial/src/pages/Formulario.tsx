@@ -662,7 +662,7 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
             <Field label="Tipo de evento eSocial" hint="Define o evento que será gerado para este processo">
               <Sel value={form.categoriaEvento} onChange={set("categoriaEvento")}
-                options={["S-2500", "S-2501", "Ambos (S-2500 e S-2501)"]} placeholder="Selecione o tipo" />
+                options={["S-2500", "S-2501"]} placeholder="Selecione o tipo" />
             </Field>
             <Field label="Cliente vinculado *" hint={!lockedCliente ? "Selecione o cliente primeiro para carregar os escritórios" : undefined}>
               {lockedCliente ? (
@@ -879,16 +879,6 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
               <TextInput value={form.competenciaFinal} onChange={set("competenciaFinal")} placeholder="MM/AAAA" />
             </Field>
 
-            <div className="sm:col-span-2">
-              <Field label="Repercussão do Processo Trabalhista *" num={25}>
-                <Sel
-                  value={form.repercussaoProcesso}
-                  onChange={set("repercussaoProcesso")}
-                  options={REPERCUSSAO_OPTIONS}
-                  placeholder="Selecione a repercussão..."
-                />
-              </Field>
-            </div>
           </CardContent>
         </Card>
       )}
@@ -967,7 +957,6 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
               <div className="flex justify-between"><span className="text-muted-foreground">Origem</span><span>{form.origemProcesso || "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Reconhec. vínculo</span><span>{form.reconhecimentoVinculo || "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Período</span><span>{form.competenciaInicial && form.competenciaFinal ? `${form.competenciaInicial} a ${form.competenciaFinal}` : "—"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Repercussão</span><span className="text-right max-w-[60%] truncate">{form.repercussaoProcesso ? form.repercussaoProcesso.split(" - ")[0] : "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Tipo evento</span><span>{form.tipoEvento || "—"}</span></div>
             </div>
           </CardContent>

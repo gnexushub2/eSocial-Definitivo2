@@ -9,7 +9,22 @@ function safeJson(s: string | null | undefined): Record<string, unknown> {
   try { return JSON.parse(s) as Record<string, unknown>; } catch { return {}; }
 }
 
-router.get("/api/relatorio/dados", async (req, res): Promise<void> => {
+// GET /api/relatorio/opcoes — listas únicas para os dropdowns de filtro
+router.get("/relatorio/opcoes", async (req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      cliente: processFormsTable.cliente,
+      escritorio: processFormsTable.escritorioInformante,
+    })
+    .from(processFormsTable)
+    .orderBy(processFormsTable.cliente);
+
+  const clientes = [...new Set(rows.map(r => r.cliente).filter(Boolean))].sort() as string[];
+  const escritorios = [...new Set(rows.map(r => r.escritorio).filter(Boolean))].sort() as string[];
+  res.json({ clientes, escritorios });
+});
+
+router.get("/relatorio/dados", async (req, res): Promise<void> => {
   const {
     cliente = "",
     escritorio = "",

@@ -261,6 +261,10 @@ router.post("/process-forms/import", async (req, res): Promise<void> => {
           baseFGTS: row.base_fgts ?? "0,00",
           baseFGTSSefip: row.base_fgts_sefip ?? "0,00",
           baseFGTSAnterior: row.base_fgts_anterior ?? "0,00",
+          preencherFGTSDec: (row.preencher_fgts_dec ?? "").toLowerCase() === "sim",
+          baseFGTSDec: row.base_fgts_dec ?? "0,00",
+          baseFGTSDecSefip: row.base_fgts_dec_sefip ?? "0,00",
+          baseFGTSDecAnterior: row.base_fgts_dec_anterior ?? "0,00",
         };
 
         // Atualiza competência inicial/final automaticamente

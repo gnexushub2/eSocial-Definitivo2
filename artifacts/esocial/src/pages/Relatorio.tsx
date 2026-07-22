@@ -19,6 +19,9 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import AppLayout from "@/components/layout/AppLayout";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -79,17 +82,28 @@ const FILTROS_VAZIOS: Filtros = {
 
 // ─── Fetch ──────────────────────────────────────────────────────────────────
 
+interface RelatorioOpcoes {
+  clientes: string[];
+  escritorios: string[];
+}
+
+async function fetchOpcoes(): Promise<RelatorioOpcoes> {
+  const res = await fetch(`${BASE}/api/relatorio/opcoes`, { credentials: "include" });
+  if (!res.ok) return { clientes: [], escritorios: [] };
+  return res.json() as Promise<RelatorioOpcoes>;
+}
+
 async function fetchRelatorio(filtros: Filtros): Promise<RelatorioDados> {
   const params = new URLSearchParams();
-  if (filtros.cliente)            params.set("cliente", filtros.cliente);
-  if (filtros.escritorio)         params.set("escritorio", filtros.escritorio);
+  if (filtros.cliente    && filtros.cliente    !== "__todos__") params.set("cliente", filtros.cliente);
+  if (filtros.escritorio && filtros.escritorio !== "__todos__") params.set("escritorio", filtros.escritorio);
   if (filtros.dataInicio)         params.set("dataInicio", filtros.dataInicio);
   if (filtros.dataFim)            params.set("dataFim", filtros.dataFim);
   if (filtros.dataDecisaoInicio)  params.set("dataDecisaoInicio", filtros.dataDecisaoInicio);
   if (filtros.dataDecisaoFim)     params.set("dataDecisaoFim", filtros.dataDecisaoFim);
   if (filtros.eventType && filtros.eventType !== "Todos") params.set("eventType", filtros.eventType);
   if (filtros.status    && filtros.status    !== "Todos") params.set("status", filtros.status);
-  const res = await fetch(`/api/relatorio/dados?${params.toString()}`, { credentials: "include" });
+  const res = await fetch(`${BASE}/api/relatorio/dados?${params.toString()}`, { credentials: "include" });
   if (!res.ok) throw new Error("Erro ao buscar dados do relatório");
   return res.json() as Promise<RelatorioDados>;
 }
@@ -314,6 +328,12 @@ export default function Relatorio() {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
   const [filtrosAtivos, setFiltrosAtivos] = useState<Filtros>(FILTROS_VAZIOS);
 
+  const { data: opcoes } = useQuery({
+    queryKey: ["relatorio-opcoes"],
+    queryFn: fetchOpcoes,
+    staleTime: 60_000,
+  });
+
   const { data, isLoading, isError, refetch } = useQuery<RelatorioDados>({
     queryKey: ["relatorio", filtrosAtivos],
     queryFn: () => fetchRelatorio(filtrosAtivos),
@@ -335,7 +355,8 @@ export default function Relatorio() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-full">
+    <AppLayout>
+    <div className="space-y-6 max-w-full">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -377,25 +398,42 @@ export default function Relatorio() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {/* Cliente */}
+            {/* Cliente — dropdown */}
             <div className="space-y-1.5">
               <Label className="text-xs">Cliente</Label>
-              <Input
-                placeholder="Nome do cliente"
-                value={filtros.cliente}
-                onChange={e => set("cliente")(e.target.value)}
-                className="h-8 text-sm"
-              />
+              <Select
+                value={filtros.cliente || "__todos__"}
+                onValueChange={v => set("cliente")(v === "__todos__" ? "" : v)}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue placeholder="Todos os clientes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__todos__">Todos os clientes</SelectItem>
+                  {(opcoes?.clientes ?? []).map(c => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            {/* Escritório */}
+
+            {/* Escritório — dropdown */}
             <div className="space-y-1.5">
               <Label className="text-xs">Escritório</Label>
-              <Input
-                placeholder="Nome do escritório"
-                value={filtros.escritorio}
-                onChange={e => set("escritorio")(e.target.value)}
-                className="h-8 text-sm"
-              />
+              <Select
+                value={filtros.escritorio || "__todos__"}
+                onValueChange={v => set("escritorio")(v === "__todos__" ? "" : v)}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue placeholder="Todos os escritórios" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__todos__">Todos os escritórios</SelectItem>
+                  {(opcoes?.escritorios ?? []).map(e => (
+                    <SelectItem key={e} value={e}>{e}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Data da Decisão — período */}
@@ -623,5 +661,6 @@ export default function Relatorio() {
         </CardContent>
       </Card>
     </div>
+    </AppLayout>
   );
 }

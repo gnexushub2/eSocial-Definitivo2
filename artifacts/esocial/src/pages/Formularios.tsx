@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   PlusCircle, FileText, Trash2, ArrowRight, ClipboardList,
-  Search, CheckCircle2, Clock, Upload, FileSpreadsheet, AlertCircle,
+  Search, CheckCircle2, Clock, Upload, FileSpreadsheet, AlertCircle, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Papa from "papaparse";
@@ -86,6 +86,67 @@ const CSV_COLUMNS_LEGADO = [
 
 const REQUIRED_COLS = ["nome_trabalhador", "cpf_trabalhador"];
 
+function downloadModeloPlanilha() {
+  const colunas = [
+    "tipo_evento", "nome_trabalhador", "cpf_trabalhador", "data_nascimento",
+    "numero_processo", "data_admissao", "data_desligamento", "motivo_desligamento",
+    "tipo_contrato", "aviso_previo", "competencia",
+    "base_cp_remuneracao", "base_cp_decimo_terceiro",
+    "preencher_fgts", "base_fgts", "base_fgts_sefip", "base_fgts_anterior",
+    "preencher_fgts_dec", "base_fgts_dec", "base_fgts_dec_sefip", "base_fgts_dec_anterior",
+    "tipo_inscricao_estabelecimento", "numero_inscricao_estabelecimento",
+    "base_ir", "imp_devido_ir", "tipo_ir", "cliente", "escritorio",
+  ];
+
+  const exemplos = [
+    [
+      "S-2500", "João da Silva Santos", "123.456.789-00", "1985-03-15",
+      "0001234-56.2023.5.02.0001", "2018-06-01", "2023-08-31", "Sem justa causa",
+      "Prazo indeterminado", "Indenizado", "01/2023",
+      "12500.00", "12500.00",
+      "Não", "", "", "",
+      "Não", "", "", "",
+      "CNPJ", "00.000.000/0001-00",
+      "", "", "", "Empresa ABC Ltda", "Escritório SP",
+    ],
+    [
+      "S-2500", "João da Silva Santos", "123.456.789-00", "1985-03-15",
+      "0001234-56.2023.5.02.0001", "2018-06-01", "2023-08-31", "Sem justa causa",
+      "Prazo indeterminado", "Indenizado", "02/2023",
+      "12500.00", "0.00",
+      "Sim", "12500.00", "0.00", "0.00",
+      "Não", "", "", "",
+      "CNPJ", "00.000.000/0001-00",
+      "", "", "", "Empresa ABC Ltda", "Escritório SP",
+    ],
+    [
+      "S-2501", "Maria Oliveira Costa", "987.654.321-00", "1990-07-22",
+      "0002345-67.2023.5.15.0030", "2015-01-10", "2023-07-15", "Rescisão indireta",
+      "Prazo indeterminado", "Trabalhado", "01/2023",
+      "8333.33", "8333.33",
+      "Sim", "8333.33", "0.00", "0.00",
+      "Não", "", "", "",
+      "CNPJ", "11.111.111/0001-00",
+      "25000.00", "3750.00", "RRA", "Empresa XYZ SA", "Escritório RJ",
+    ],
+  ];
+
+  const escape = (v: string) => (v.includes(",") || v.includes('"') || v.includes("\n"))
+    ? `"${v.replace(/"/g, '""')}"` : v;
+
+  const header = colunas.map(escape).join(",");
+  const linhas = exemplos.map((row) => row.map(escape).join(","));
+  const csv = [header, ...linhas].join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "modelo_formularios_s2500_s2501.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 type CsvRow = Record<string, string>;
 
 function calcTotals(rows: CsvRow[]) {
@@ -146,8 +207,8 @@ export default function Formularios() {
     if (filterEscritorio !== "__all__" && f.escritorioInformante !== filterEscritorio) return false;
     if (filterStatus === "aguardando" && f.transmissionId) return false;
     if (filterStatus === "escriturado" && !f.transmissionId) return false;
-    if (filterTipo === "S-2500" && f.categoriaEvento !== "S-2500" && f.categoriaEvento !== "Ambos (S-2500 e S-2501)") return false;
-    if (filterTipo === "S-2501" && f.categoriaEvento !== "S-2501" && f.categoriaEvento !== "Ambos (S-2500 e S-2501)") return false;
+    if (filterTipo === "S-2500" && f.categoriaEvento !== "S-2500") return false;
+    if (filterTipo === "S-2501" && f.categoriaEvento !== "S-2501") return false;
     if (searchCpf.trim()) {
       const normalized = searchCpf.replace(/\D/g, "");
       const formCpf = (f.cpfReclamante ?? "").replace(/\D/g, "");
@@ -165,8 +226,8 @@ export default function Formularios() {
 
   const totalAguardando = (forms ?? []).filter((f) => !f.transmissionId).length;
   const totalEscriturado = (forms ?? []).filter((f) => !!f.transmissionId).length;
-  const total2500 = (forms ?? []).filter((f) => f.categoriaEvento === "S-2500" || f.categoriaEvento === "Ambos (S-2500 e S-2501)").length;
-  const total2501 = (forms ?? []).filter((f) => f.categoriaEvento === "S-2501" || f.categoriaEvento === "Ambos (S-2500 e S-2501)").length;
+  const total2500 = (forms ?? []).filter((f) => f.categoriaEvento === "S-2500").length;
+  const total2501 = (forms ?? []).filter((f) => f.categoriaEvento === "S-2501").length;
 
   const hasFilters = filterCliente !== "__all__" || filterEscritorio !== "__all__" || filterStatus !== "__all__" || searchCpf.trim() !== "";
 
@@ -253,8 +314,20 @@ export default function Formularios() {
               </DialogHeader>
               <div className="space-y-4 mt-2">
                 <div className="rounded-md bg-muted/30 border border-border p-3 text-xs space-y-2">
-                  <p className="font-semibold text-foreground">Formato da planilha — Novo (recomendado)</p>
-                  <p className="text-muted-foreground">Uma linha por <strong className="text-foreground">competência por trabalhador</strong>. Linhas com mesmo CPF são agrupadas automaticamente.</p>
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-foreground">Formato da planilha</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs gap-1.5"
+                      onClick={downloadModeloPlanilha}
+                    >
+                      <Download className="h-3 w-3" />
+                      Baixar Modelo
+                    </Button>
+                  </div>
+                  <p className="text-muted-foreground">Uma linha por <strong className="text-foreground">competência por trabalhador</strong>. Linhas com mesmo CPF são agrupadas automaticamente em um único formulário.</p>
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Obrigatórias (*): </span>
                     nome_trabalhador, cpf_trabalhador, competencia (MM/AAAA)
@@ -262,19 +335,20 @@ export default function Formularios() {
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Valores por competência: </span>
                     base_cp_remuneracao, base_cp_decimo_terceiro, preencher_fgts (Sim/Não),
-                    base_fgts, base_fgts_sefip, base_fgts_anterior
+                    base_fgts, base_fgts_sefip, base_fgts_anterior,
+                    preencher_fgts_dec (Sim/Não), base_fgts_dec, base_fgts_dec_sefip, base_fgts_dec_anterior
                   </p>
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Contrato: </span>
-                    tipo_inscricao_estabelecimento, numero_inscricao_estabelecimento, repercussao_processo
+                    tipo_inscricao_estabelecimento, numero_inscricao_estabelecimento
                   </p>
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Processo: </span>
-                    tipo_evento, numero_processo, data_nascimento, data_admissao,
+                    tipo_evento (S-2500 ou S-2501), numero_processo, data_nascimento, data_admissao,
                     data_desligamento, motivo_desligamento, tipo_contrato, aviso_previo,
                     base_ir, imp_devido_ir, tipo_ir, cliente, escritorio
                   </p>
-                  <p className="text-amber-700 font-medium">Datas: AAAA-MM-DD | Competências: MM/AAAA</p>
+                  <p className="text-amber-700 font-medium">Datas: AAAA-MM-DD | Competências: MM/AAAA | Cada campo em sua própria coluna</p>
                 </div>
 
                 <div
@@ -284,7 +358,7 @@ export default function Formularios() {
                   <input
                     ref={fileRef}
                     type="file"
-                    accept=".csv,.xlsx,.xls"
+                    accept=".csv,.txt"
                     className="hidden"
                     onChange={handleFileSelect}
                   />
@@ -297,7 +371,7 @@ export default function Formularios() {
                   ) : (
                     <div className="space-y-1">
                       <Upload className="h-6 w-6 text-muted-foreground mx-auto" />
-                      <p className="text-sm text-muted-foreground">Clique para selecionar CSV ou Excel</p>
+                      <p className="text-sm text-muted-foreground">Clique para selecionar arquivo CSV</p>
                     </div>
                   )}
                 </div>
