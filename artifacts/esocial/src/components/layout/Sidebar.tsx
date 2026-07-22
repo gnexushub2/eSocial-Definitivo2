@@ -12,6 +12,7 @@ import {
   LogOut,
   Briefcase,
   Settings,
+  BarChart2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ const mainNavItems = [
   { href: "/formularios", label: "Formulários", icon: ClipboardList, roles: ["admin", "colaborador"] },
   { href: "/transmissoes", label: "Transmissões", icon: Send, roles: ["admin", "colaborador"] },
   { href: "/certificados", label: "Certificados", icon: ShieldCheck, roles: ["admin", "colaborador"] },
+  { href: "/relatorio", label: "Relatório", icon: BarChart2, roles: ["admin", "colaborador"] },
 ];
 
 const adminNavItems = [

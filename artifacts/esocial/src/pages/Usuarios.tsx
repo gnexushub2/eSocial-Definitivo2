@@ -5,8 +5,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Pencil, Trash2, ShieldCheck, Building2, Users, Check, X, Briefcase } from "lucide-react";
+import { UserPlus, Pencil, Trash2, ShieldCheck, Building2, Users, Check, X, Briefcase, Link2, Copy, CheckCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 
@@ -53,6 +54,12 @@ async function apiFetch(path: string, options?: RequestInit) {
   });
 }
 
+function buildResetUrl(token: string): string {
+  const origin = window.location.origin;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  return `${origin}${base}/alterar-senha/${token}`;
+}
+
 function RoleBadge({ role }: { role: string }) {
   const r = ROLES.find((x) => x.value === role) ?? ROLES[1];
   const Icon = r.icon;
@@ -81,6 +88,12 @@ export default function Usuarios() {
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(empty);
   const [saving, setSaving] = useState(false);
+
+  // Reset link dialog
+  const [resetLink, setResetLink] = useState<string | null>(null);
+  const [resetUserName, setResetUserName] = useState("");
+  const [generatingReset, setGeneratingReset] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function loadUsers() {
     setLoading(true);
@@ -166,6 +179,27 @@ export default function Usuarios() {
       body: JSON.stringify({ active: !u.active }),
     });
     loadUsers();
+  }
+
+  async function generateResetLink(u: ApiUser) {
+    setGeneratingReset(u.id);
+    try {
+      const res = await apiFetch(`/api/users/${u.id}/reset-link`, { method: "POST" });
+      if (!res.ok) { toast({ title: "Erro ao gerar link", variant: "destructive" }); return; }
+      const { token } = await res.json() as { token: string };
+      setResetUserName(u.name);
+      setResetLink(buildResetUrl(token));
+      setCopied(false);
+    } finally {
+      setGeneratingReset(null);
+    }
+  }
+
+  async function copyLink() {
+    if (!resetLink) return;
+    await navigator.clipboard.writeText(resetLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
   }
 
   return (
@@ -285,6 +319,14 @@ export default function Usuarios() {
                       >
                         {u.active ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}
                       </Button>
+                      <Button
+                        variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"
+                        title="Gerar link de alteração de senha"
+                        onClick={() => generateResetLink(u)}
+                        disabled={generatingReset === u.id}
+                      >
+                        <Link2 className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => startEdit(u)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -317,6 +359,45 @@ export default function Usuarios() {
           })}
         </div>
       </div>
+
+      {/* Reset link dialog */}
+      <Dialog open={!!resetLink} onOpenChange={(open) => { if (!open) setResetLink(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Link2 className="h-4 w-4" /> Link de alteração de senha
+            </DialogTitle>
+            <DialogDescription>
+              Copie o link abaixo e envie para <strong>{resetUserName}</strong>. O link expira em 48 horas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={resetLink ?? ""}
+                className="text-xs font-mono bg-muted"
+                onClick={e => (e.target as HTMLInputElement).select()}
+              />
+              <Button
+                size="icon"
+                variant={copied ? "default" : "outline"}
+                className="shrink-0 h-9 w-9"
+                onClick={copyLink}
+                title="Copiar link"
+              >
+                {copied ? <CheckCheck className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              </Button>
+            </div>
+            {copied && (
+              <p className="text-xs text-emerald-600 font-medium">Link copiado para a área de transferência!</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Envie este link por e-mail, WhatsApp ou qualquer outro canal seguro. Ao acessar, o usuário poderá definir uma nova senha sem precisar da senha atual.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

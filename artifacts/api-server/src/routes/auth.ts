@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import type { Request } from "express";
@@ -59,6 +60,47 @@ router.post("/auth/login", async (req: Request, res): Promise<void> => {
 router.post("/auth/logout", (req: Request, res): void => {
   req.session.destroy(() => {});
   res.status(204).end();
+});
+
+// ── Gerar token de reset (admin only, called from users route) ────────────────
+export async function generateResetToken(userId: number): Promise<string> {
+  const token = randomBytes(32).toString("hex");
+  const expiry = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48h
+  await db.update(usersTable)
+    .set({ resetToken: token, resetTokenExpiry: expiry })
+    .where(eq(usersTable.id, userId));
+  return token;
+}
+
+// ── Verificar token (GET /auth/reset-password/:token) — público ───────────────
+router.get("/auth/reset-password/:token", async (req: Request, res): Promise<void> => {
+  const token = String(req.params.token);
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.resetToken, token));
+  if (!user || !user.resetTokenExpiry || user.resetTokenExpiry < new Date()) {
+    res.status(400).json({ error: "Link inválido ou expirado" });
+    return;
+  }
+  res.json({ username: user.username, name: user.name });
+});
+
+// ── Redefinir senha (POST /auth/reset-password/:token) — público ──────────────
+router.post("/auth/reset-password/:token", async (req: Request, res): Promise<void> => {
+  const token = String(req.params.token);
+  const { password } = req.body as { password?: string };
+  if (!password || password.length < 6) {
+    res.status(400).json({ error: "A senha deve ter pelo menos 6 caracteres" });
+    return;
+  }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.resetToken, token));
+  if (!user || !user.resetTokenExpiry || user.resetTokenExpiry < new Date()) {
+    res.status(400).json({ error: "Link inválido ou expirado" });
+    return;
+  }
+  const hashed = await bcrypt.hash(password, 10);
+  await db.update(usersTable)
+    .set({ password: hashed, resetToken: null, resetTokenExpiry: null })
+    .where(eq(usersTable.id, user.id));
+  res.json({ ok: true });
 });
 
 router.get("/auth/me", async (req: Request, res): Promise<void> => {

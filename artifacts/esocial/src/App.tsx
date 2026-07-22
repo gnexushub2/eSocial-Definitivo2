@@ -22,6 +22,8 @@ import AdminClientes from "@/pages/AdminClientes";
 import AdminEscritorios from "@/pages/AdminEscritorios";
 import EscritorioView from "@/pages/EscritorioView";
 import AdminConfig from "@/pages/AdminConfig";
+import Relatorio from "@/pages/Relatorio";
+import AlterarSenha from "@/pages/AlterarSenha";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +34,15 @@ const queryClient = new QueryClient({
 function AppRouter() {
   const { user, loading } = useAuth();
   const [location] = useLocation();
+
+  // Public routes — accessible without login
+  if (location.startsWith("/alterar-senha/")) {
+    return (
+      <Switch>
+        <Route path="/alterar-senha/:token" component={AlterarSenha} />
+      </Switch>
+    );
+  }
 
   if (loading) {
     return (
@@ -69,6 +80,7 @@ function AppRouter() {
       <Route path="/transmissoes/:id" component={TransmissaoDetail} />
       <Route path="/certificados" component={Certificados} />
       <Route path="/nova-transmissao" component={NovaTransmissao} />
+      <Route path="/relatorio" component={Relatorio} />
       {user.role === "admin" && <Route path="/usuarios" component={Usuarios} />}
       {user.role === "admin" && <Route path="/admin/clientes" component={AdminClientes} />}
       {user.role === "admin" && <Route path="/admin/escritorios" component={AdminEscritorios} />}

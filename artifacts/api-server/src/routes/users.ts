@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq, ne } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
-import { safeUser } from "./auth.js";
+import { safeUser, generateResetToken } from "./auth.js";
 
 const router = Router();
 
@@ -67,6 +67,16 @@ router.delete("/users/:id", requireAuth, requireAdmin, async (req, res): Promise
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
   await db.delete(usersTable).where(eq(usersTable.id, id));
   res.status(204).end();
+});
+
+// POST /api/users/:id/reset-link — gera um link de alteração de senha (admin only)
+router.post("/users/:id/reset-link", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!user) { res.status(404).json({ error: "Usuário não encontrado" }); return; }
+  const token = await generateResetToken(id);
+  res.json({ token });
 });
 
 export default router;

@@ -10,6 +10,7 @@ import authRouter from "./auth.js";
 import usersRouter from "./users.js";
 import adminClientesRouter from "./admin-clientes.js";
 import settingsRouter from "./settings.js";
+import relatorioRouter from "./relatorio.js";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(dashboardRouter);
 router.use(processFormsRouter);
 router.use(adminClientesRouter);
 router.use(settingsRouter);
+router.use(relatorioRouter);
 
 export default router;
