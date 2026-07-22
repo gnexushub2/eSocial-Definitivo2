@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Papa from "papaparse";
+import * as XLSX from "xlsx";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -66,77 +67,280 @@ function EventBadge({ categoria }: { categoria: string | null | undefined }) {
   );
 }
 
-const CSV_COLUMNS_NOVO = [
-  "nome_trabalhador", "cpf_trabalhador", "competencia",
-  "base_cp_remuneracao", "base_cp_decimo_terceiro",
-  "preencher_fgts", "base_fgts", "base_fgts_sefip", "base_fgts_anterior",
-  "tipo_evento", "numero_processo", "data_nascimento",
-  "data_admissao", "data_desligamento", "motivo_desligamento", "tipo_contrato", "aviso_previo",
-  "tipo_inscricao_estabelecimento", "numero_inscricao_estabelecimento", "repercussao_processo",
-  "base_ir", "imp_devido_ir", "tipo_ir", "cliente", "escritorio",
-];
+// ── Mapeamento: texto da pergunta (MS Forms) → nome interno do campo ────────
+// Chaves são normalizadas (trim + sem \r\n) antes da busca.
+const FORMS_HEADER_MAP: Record<string, string> = {
+  "Qual o escritório informante?": "escritorio",
+  "Qual o número do processo?": "numero_processo",
+  "Qual o tipo de Ação?": "tipo_acao",
+  "Qual o nome do Reclamante?": "nome_trabalhador",
+  "Qual o CPF do Reclamante?": "cpf_trabalhador",
+  "Qual a razão social do declarante/parte?": "razao_social_declarante",
+  "Qual o tipo de Inscrição do cliente?": "tipo_inscricao_declarante",
+  "Qual o CNPJ do cliente?": "cnpj_declarante",
+  "Qual a Unidade de Negócio do cliente?": "unidade_negocio_declarante",
+  "Qual tipo de Processo?": "tipo_processo",
+  "Qual a razão social da reclamada principal?": "razao_social_reclamada",
+  "Qual o tipo de Inscrição da reclamada principal?": "tipo_inscricao_reclamada",
+  "Qual o CNPJ da reclamada principal?": "cnpj_reclamada",
+  "Qual a data da distribuição da ação?": "data_distribuicao",
+  "Qual a fase atual do processo?": "fase_atual",
+  "Qual a comarca do processo?": "comarca",
+  "Qual a UF do processo?": "uf",
+  "Qual a vara que o processo tramitou?": "vara",
+  "Qual a razão social do sindicato?": "razao_social_sindicato",
+  "Qual o CNPJ do sindicato?": "cnpj_sindicato",
+  "Qual a razão social do cliente?": "razao_social_cliente",
+  "Qual o tipo de Inscrição do cliente?2": "tipo_inscricao_cliente",
+  "Qual o CNPJ do cliente?2": "cnpj_cliente",
+  "Qual a Unidade de Negócio do cliente?2": "unidade_negocio_cliente",
+  "Data da Conciliação CCP  ou NINTER": "data_conciliacao",
+  "Data da Conciliação CCP ou NINTER": "data_conciliacao",
+  "Âmbito da Conciliação CCP ou NINTER": "ambito_conciliacao",
+  "Qual o gatilho identificado para transmissão do S-2500?": "gatilho_s2500",
+  "Qual o gatilho identificado para transmissão do S-2500?2": "gatilho_s2500_secundario",
+  "Qual a obrigação deferida?": "obrigacao_deferida",
+  "Qual o prazo deferido?": "prazo_deferido",
+  "Qual o gatilho identificado para transmissão do S-2501?": "gatilho_s2501",
+  "Qual estratégia Processual será adotada quanto aos cálculos homologados?": "estrategia_calculos",
+  "Qual a estratégia que será adotada para quitação das contribuições previdenciárias, fiscais e FGTS?": "estrategia_quitacao",
+  "O pagamento das contribuições previdenciárias, fiscais e FGTS poderá seguir o fluxo normal do eSocial?": "fluxo_normal_esocial",
+  "Qual a data deferida pelo juízo para pagamento da contribuições previdenciárias, fiscais e FGTS?": "data_pagamento_contribuicoes",
+  "Qual a data da sentença/homologação?": "data_sentenca_homologacao",
+  "Qual o regime trabalhista?": "regime_trabalhista",
+  "Qual o regime previdenciário?": "regime_previdenciario",
+  "É contrato de tempo parcial?": "tempo_parcial",
+  "Qual tipo de contrato de trabalho?": "tipo_contrato",
+  "Qual a data de admissão?": "data_admissao",
+  "Qual o status do contrato de trabalho do reclamante?": "status_contrato",
+  "Qual a data de demissão": "data_desligamento",
+  "Qual o motivo do desligamento?": "motivo_desligamento",
+  "Qual a data do Aviso Prévio?": "data_aviso_previo",
+  "Foi deferida a reintegração?": "reintegracao",
+  "Data da Reintegração": "data_reintegracao",
+  "Foi deferida unicidade contratual?": "unicidade_contratual",
+  "Data de início da unicidade contratual": "data_unicidade_contratual",
+  "Foi deferida sucessão empresarial?": "sucessao_empresarial",
+  "Data de início da sucessão empresarial": "data_sucessao_empresarial",
+  "Foi deferido reconhecimento de categoria de empregado diferente da cadastrada pelo declarante?": "reconhecimento_categoria",
+  "Novo CBO da função reconhecida": "novo_cbo",
+  "Qual a repercussão do processo?": "repercussao_processo",
+  "Competência Inicial": "competencia_inicial",
+  "Competência Final": "competencia_final",
+  "Gostaria de deixar uma sugestão ou registrar alguma dúvida ou observação quanto ao processo?": "observacoes",
+  "Adicionar o link para upload da integra do processo": "link_integra",
+};
 
-const CSV_COLUMNS_LEGADO = [
-  "tipo_evento", "nome_trabalhador", "cpf_trabalhador", "data_nascimento",
-  "numero_processo", "data_admissao", "data_desligamento", "motivo_desligamento",
-  "tipo_contrato", "aviso_previo", "competencia_inicial", "competencia_final",
-  "base_decimo_terceiro", "vr_decimo_terceiro", "base_ir", "imp_devido_ir", "tipo_ir",
-  "cliente", "escritorio",
-];
+// Campos que vêm como número serial do Excel → AAAA-MM-DD
+const DATE_FIELDS = new Set([
+  "data_distribuicao", "data_sentenca_homologacao", "data_admissao",
+  "data_desligamento", "data_aviso_previo", "data_reintegracao",
+  "data_unicidade_contratual", "data_sucessao_empresarial",
+  "data_conciliacao", "data_pagamento_contribuicoes",
+]);
 
-const REQUIRED_COLS = ["nome_trabalhador", "cpf_trabalhador"];
+// Campos que vêm como número serial do Excel → MM/AAAA
+const COMPETENCIA_FIELDS = new Set(["competencia_inicial", "competencia_final"]);
+
+function excelSerialToDate(serial: number): string {
+  const d = new Date((serial - 25569) * 86400 * 1000);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function excelSerialToCompetencia(serial: number): string {
+  const d = new Date((serial - 25569) * 86400 * 1000);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return `${mm}/${yyyy}`;
+}
+
+/** Detecta se um header usa o formato de perguntas do Forms */
+function isMsFormsFormat(headers: string[]): boolean {
+  return headers.some((h) => FORMS_HEADER_MAP[h.trim().replace(/\r\n/g, "")] !== undefined);
+}
+
+/**
+ * Normaliza uma linha do MS Forms:
+ * - mapeia cabeçalho de pergunta → nome interno
+ * - converte seriais de data do Excel
+ * - deriva categoriaEvento a partir dos gatilhos
+ */
+function normalizeFormsRow(
+  raw: Record<string, string | number>,
+  convertDates: boolean,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+
+  for (const [rawKey, rawVal] of Object.entries(raw)) {
+    const key = rawKey.trim().replace(/\r\n/g, "");
+    const field = FORMS_HEADER_MAP[key];
+    if (!field) continue; // ignora colunas desconhecidas (ID, e-mail, etc.)
+
+    let val = String(rawVal ?? "").trim();
+
+    if (convertDates && typeof rawVal === "number" && rawVal > 0) {
+      if (DATE_FIELDS.has(field)) {
+        val = excelSerialToDate(rawVal);
+      } else if (COMPETENCIA_FIELDS.has(field)) {
+        val = excelSerialToCompetencia(rawVal);
+      }
+    }
+
+    out[field] = val;
+  }
+
+  // Deriva tipo_evento a partir dos gatilhos (se não foi definido explicitamente)
+  if (!out.tipo_evento) {
+    const g2500 = (out.gatilho_s2500 ?? "").trim();
+    const g2501 = (out.gatilho_s2501 ?? "").trim();
+    if (g2500) out.tipo_evento = "S-2500";
+    else if (g2501) out.tipo_evento = "S-2501";
+  }
+
+  return out;
+}
+
+// Perguntas do Forms — ordem original para o template
+const FORMS_QUESTIONS = Object.keys(FORMS_HEADER_MAP).filter(
+  // Remove a variante duplicada do CCP
+  (q) => q !== "Data da Conciliação CCP ou NINTER",
+);
 
 function downloadModeloPlanilha() {
-  // Formulário: apenas dados do processo e do trabalhador.
-  // Valores e bases de cálculo (CP, FGTS, IR) são preenchidos pelos
-  // colaboradores na etapa de transmissão — não fazem parte deste modelo.
-  const colunas = [
-    "tipo_evento", "nome_trabalhador", "cpf_trabalhador", "data_nascimento",
-    "numero_processo", "data_admissao", "data_desligamento", "motivo_desligamento",
-    "tipo_contrato", "aviso_previo", "competencia_inicial", "competencia_final",
-    "tipo_inscricao_estabelecimento", "numero_inscricao_estabelecimento",
-    "cliente", "escritorio",
-  ];
-
   const exemplos = [
-    [
-      "S-2500", "João da Silva Santos", "123.456.789-00", "1985-03-15",
-      "0001234-56.2023.5.02.0001", "2018-06-01", "2023-08-31", "Sem justa causa",
-      "Prazo indeterminado", "Indenizado", "01/2023", "08/2023",
-      "CNPJ", "00.000.000/0001-00",
-      "Empresa ABC Ltda", "Escritório SP",
-    ],
-    [
-      "S-2501", "Maria Oliveira Costa", "987.654.321-00", "1990-07-22",
-      "0002345-67.2023.5.15.0030", "2015-01-10", "2023-07-15", "Rescisão indireta",
-      "Prazo indeterminado", "Trabalhado", "01/2023", "07/2023",
-      "CNPJ", "11.111.111/0001-00",
-      "Empresa XYZ SA", "Escritório RJ",
-    ],
-    [
-      "S-2500", "Ana Paula Ferreira", "222.333.444-55", "1992-04-18",
-      "0003456-78.2023.5.09.0012", "2020-03-01", "2023-06-30", "Acordo",
-      "Prazo indeterminado", "Não houve", "01/2023", "06/2023",
-      "CNPJ", "22.222.222/0001-00",
-      "Indústrias Brasil Ltda", "Escritório SP",
-    ],
+    {
+      "Qual o escritório informante?": "Peixoto & Cury",
+      "Qual o número do processo?": "0001234-56.2023.5.02.0001",
+      "Qual o tipo de Ação?": "1 - Processo judicial",
+      "Qual o nome do Reclamante?": "João da Silva Santos",
+      "Qual o CPF do Reclamante?": "123.456.789-00",
+      "Qual a razão social do declarante/parte?": "Empresa ABC Ltda",
+      "Qual o tipo de Inscrição do cliente?": "1 - CNPJ",
+      "Qual o CNPJ do cliente?": "00.000.000/0001-00",
+      "Qual a Unidade de Negócio do cliente?": "Unidade SP",
+      "Qual tipo de Processo?": "1 - Próprio",
+      "Qual a razão social da reclamada principal?": "",
+      "Qual o tipo de Inscrição da reclamada principal?": "",
+      "Qual o CNPJ da reclamada principal?": "",
+      "Qual a data da distribuição da ação?": "2023-01-15",
+      "Qual a fase atual do processo?": "4 - Execução",
+      "Qual a comarca do processo?": "5020411",
+      "Qual a UF do processo?": "SP",
+      "Qual a vara que o processo tramitou?": "Vara Única",
+      "Qual a razão social do sindicato?": "",
+      "Qual o CNPJ do sindicato?": "",
+      "Qual a razão social do cliente?": "Empresa ABC Ltda",
+      "Qual o tipo de Inscrição do cliente?2": "1 - CNPJ",
+      "Qual o CNPJ do cliente?2": "00.000.000/0001-00",
+      "Qual a Unidade de Negócio do cliente?2": "Unidade SP",
+      "Data da Conciliação CCP  ou NINTER": "",
+      "Âmbito da Conciliação CCP ou NINTER": "",
+      "Qual o gatilho identificado para transmissão do S-2500?": "3 - TRÂNSITO EM JULGADO DA DECISÃO HOMOLOGATÓRIA DE CÁLCULOS (TOTAL/PARCIAL)",
+      "Qual o gatilho identificado para transmissão do S-2500?2": "",
+      "Qual a obrigação deferida?": "",
+      "Qual o prazo deferido?": "",
+      "Qual o gatilho identificado para transmissão do S-2501?": "2 - PAGAMENTO DE EXECUÇÃO - COM INCIDÊNCIA DE INSS, IR E FGTS",
+      "Qual estratégia Processual será adotada quanto aos cálculos homologados?": "1 - SEM OPOSIÇÃO DE EMBARGOS/RECURSOS - QUITAÇÃO TOTAL",
+      "Qual a estratégia que será adotada para quitação das contribuições previdenciárias, fiscais e FGTS?": "3 - PAGAMENTO EM GUIAS PRÓPRIAS - DARF",
+      "O pagamento das contribuições previdenciárias, fiscais e FGTS poderá seguir o fluxo normal do eSocial?": "1 - SIM, PODEMOS AGUARDAR",
+      "Qual a data deferida pelo juízo para pagamento da contribuições previdenciárias, fiscais e FGTS?": "",
+      "Qual a data da sentença/homologação?": "2023-12-10",
+      "Qual o regime trabalhista?": "1 - CLT",
+      "Qual o regime previdenciário?": "1 - Regime Geral de Previdência Social - RGPS",
+      "É contrato de tempo parcial?": "0 - Não é contrato em tempo parcial",
+      "Qual tipo de contrato de trabalho?": "1 - Prazo indeterminado",
+      "Qual a data de admissão?": "2018-06-01",
+      "Qual o status do contrato de trabalho do reclamante?": "3 - Desligado",
+      "Qual a data de demissão": "2023-08-31",
+      "Qual o motivo do desligamento?": "2 - Rescisão sem justa causa, por iniciativa do empregador",
+      "Qual a data do Aviso Prévio?": "2023-08-31",
+      "Foi deferida a reintegração?": "Não",
+      "Data da Reintegração": "",
+      "Foi deferida unicidade contratual?": "Não",
+      "Data de início da unicidade contratual": "",
+      "Foi deferida sucessão empresarial?": "Não",
+      "Data de início da sucessão empresarial": "",
+      "Foi deferido reconhecimento de categoria de empregado diferente da cadastrada pelo declarante?": "Não",
+      "Novo CBO da função reconhecida": "",
+      "Qual a repercussão do processo?": "1 - Decisão com pagamento de verbas de natureza remuneratória",
+      "Competência Inicial": "01/2023",
+      "Competência Final": "08/2023",
+      "Gostaria de deixar uma sugestão ou registrar alguma dúvida ou observação quanto ao processo?": "",
+      "Adicionar o link para upload da integra do processo": "",
+    },
+    {
+      "Qual o escritório informante?": "Peixoto & Cury",
+      "Qual o número do processo?": "0002345-67.2023.5.15.0030",
+      "Qual o tipo de Ação?": "1 - Processo judicial",
+      "Qual o nome do Reclamante?": "Maria Oliveira Costa",
+      "Qual o CPF do Reclamante?": "987.654.321-00",
+      "Qual a razão social do declarante/parte?": "Empresa XYZ SA",
+      "Qual o tipo de Inscrição do cliente?": "1 - CNPJ",
+      "Qual o CNPJ do cliente?": "11.111.111/0001-00",
+      "Qual a Unidade de Negócio do cliente?": "Unidade RJ",
+      "Qual tipo de Processo?": "1 - Próprio",
+      "Qual a razão social da reclamada principal?": "",
+      "Qual o tipo de Inscrição da reclamada principal?": "",
+      "Qual o CNPJ da reclamada principal?": "",
+      "Qual a data da distribuição da ação?": "2023-02-20",
+      "Qual a fase atual do processo?": "4 - Execução",
+      "Qual a comarca do processo?": "1500800",
+      "Qual a UF do processo?": "RJ",
+      "Qual a vara que o processo tramitou?": "2ª Vara do Trabalho",
+      "Qual a razão social do sindicato?": "",
+      "Qual o CNPJ do sindicato?": "",
+      "Qual a razão social do cliente?": "Empresa XYZ SA",
+      "Qual o tipo de Inscrição do cliente?2": "1 - CNPJ",
+      "Qual o CNPJ do cliente?2": "11.111.111/0001-00",
+      "Qual a Unidade de Negócio do cliente?2": "Unidade RJ",
+      "Data da Conciliação CCP  ou NINTER": "",
+      "Âmbito da Conciliação CCP ou NINTER": "",
+      "Qual o gatilho identificado para transmissão do S-2500?": "",
+      "Qual o gatilho identificado para transmissão do S-2500?2": "",
+      "Qual a obrigação deferida?": "",
+      "Qual o prazo deferido?": "",
+      "Qual o gatilho identificado para transmissão do S-2501?": "2 - PAGAMENTO DE EXECUÇÃO - COM INCIDÊNCIA DE INSS, IR E FGTS",
+      "Qual estratégia Processual será adotada quanto aos cálculos homologados?": "1 - SEM OPOSIÇÃO DE EMBARGOS/RECURSOS - QUITAÇÃO TOTAL",
+      "Qual a estratégia que será adotada para quitação das contribuições previdenciárias, fiscais e FGTS?": "1 - RECOLHIMENTO NA GPS/GRF",
+      "O pagamento das contribuições previdenciárias, fiscais e FGTS poderá seguir o fluxo normal do eSocial?": "1 - SIM, PODEMOS AGUARDAR",
+      "Qual a data deferida pelo juízo para pagamento da contribuições previdenciárias, fiscais e FGTS?": "",
+      "Qual a data da sentença/homologação?": "2023-11-05",
+      "Qual o regime trabalhista?": "1 - CLT",
+      "Qual o regime previdenciário?": "1 - Regime Geral de Previdência Social - RGPS",
+      "É contrato de tempo parcial?": "0 - Não é contrato em tempo parcial",
+      "Qual tipo de contrato de trabalho?": "1 - Prazo indeterminado",
+      "Qual a data de admissão?": "2015-01-10",
+      "Qual o status do contrato de trabalho do reclamante?": "3 - Desligado",
+      "Qual a data de demissão": "2023-07-15",
+      "Qual o motivo do desligamento?": "4 - Rescisão indireta, por iniciativa do empregado",
+      "Qual a data do Aviso Prévio?": "2023-07-15",
+      "Foi deferida a reintegração?": "Não",
+      "Data da Reintegração": "",
+      "Foi deferida unicidade contratual?": "Não",
+      "Data de início da unicidade contratual": "",
+      "Foi deferida sucessão empresarial?": "Não",
+      "Data de início da sucessão empresarial": "",
+      "Foi deferido reconhecimento de categoria de empregado diferente da cadastrada pelo declarante?": "Não",
+      "Novo CBO da função reconhecida": "",
+      "Qual a repercussão do processo?": "1 - Decisão com pagamento de verbas de natureza remuneratória",
+      "Competência Inicial": "01/2023",
+      "Competência Final": "07/2023",
+      "Gostaria de deixar uma sugestão ou registrar alguma dúvida ou observação quanto ao processo?": "",
+      "Adicionar o link para upload da integra do processo": "",
+    },
   ];
 
-  const escape = (v: string) => (v.includes(",") || v.includes('"') || v.includes("\n"))
-    ? `"${v.replace(/"/g, '""')}"` : v;
-
-  const header = colunas.map(escape).join(",");
-  const linhas = exemplos.map((row) => row.map(escape).join(","));
-  const csv = [header, ...linhas].join("\r\n");
-
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "modelo_formularios_s2500_s2501.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  // Gera XLSX com os textos das perguntas como cabeçalho
+  const ws = XLSX.utils.json_to_sheet(exemplos, { header: FORMS_QUESTIONS });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Formulários");
+  XLSX.writeFile(wb, "modelo_formularios_s2500_s2501.xlsx");
 }
+
+const REQUIRED_COLS = ["nome_trabalhador", "cpf_trabalhador"];
 
 type CsvRow = Record<string, string>;
 
@@ -222,26 +426,70 @@ export default function Formularios() {
 
   const hasFilters = filterCliente !== "__all__" || filterEscritorio !== "__all__" || filterStatus !== "__all__" || searchCpf.trim() !== "";
 
-  // CSV import handlers
+  // Import handlers — aceita XLSX (formato Forms) e CSV
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setImportFileName(file.name);
     setImportErrors([]);
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const rows = results.data as CsvRow[];
+    setImportRows([]);
+
+    const isXlsx = file.name.toLowerCase().endsWith(".xlsx") || file.name.toLowerCase().endsWith(".xls");
+
+    if (isXlsx) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const data = ev.target?.result;
+        if (!data) return;
+        const wb = XLSX.read(data, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        // Lê células como raw para preservar números seriais de data
+        const rawRows = XLSX.utils.sheet_to_json<Record<string, string | number>>(ws, { defval: "" });
+
+        const firstHeaders = Object.keys(rawRows[0] ?? {});
+        const isFormsFormat = isMsFormsFormat(firstHeaders);
+
+        let rows: CsvRow[];
+        if (isFormsFormat) {
+          rows = rawRows.map((r) => normalizeFormsRow(r, true));
+        } else {
+          rows = rawRows.map((r) =>
+            Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]))
+          );
+        }
+
         const errs: string[] = [];
-        const headers = Object.keys(rows[0] ?? {});
+        const normalizedHeaders = Object.keys(rows[0] ?? {});
         for (const col of REQUIRED_COLS) {
-          if (!headers.includes(col)) errs.push(`Coluna obrigatória ausente: "${col}"`);
+          if (!normalizedHeaders.includes(col)) errs.push(`Campo obrigatório ausente: "${col}"`);
         }
         setImportErrors(errs);
         setImportRows(rows);
-      },
-    });
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          const rawRows = results.data as Record<string, string>[];
+          const firstHeaders = Object.keys(rawRows[0] ?? {});
+          const isFormsFormat = isMsFormsFormat(firstHeaders);
+
+          const rows: CsvRow[] = isFormsFormat
+            ? rawRows.map((r) => normalizeFormsRow(r, false))
+            : rawRows;
+
+          const errs: string[] = [];
+          const normalizedHeaders = Object.keys(rows[0] ?? {});
+          for (const col of REQUIRED_COLS) {
+            if (!normalizedHeaders.includes(col)) errs.push(`Campo obrigatório ausente: "${col}"`);
+          }
+          setImportErrors(errs);
+          setImportRows(rows);
+        },
+      });
+    }
   }
 
   const isNovoFormato = importRows.length > 0 && Object.keys(importRows[0]).includes("competencia");
@@ -318,25 +566,14 @@ export default function Formularios() {
                       Baixar Modelo
                     </Button>
                   </div>
-                  <p className="text-muted-foreground">Uma linha por trabalhador. Cada campo em sua própria coluna. Os valores e bases de cálculo são preenchidos pelos colaboradores na transmissão.</p>
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Obrigatórias (*): </span>
-                    nome_trabalhador, cpf_trabalhador
+                    Mesmo formato da exportação do <strong className="text-foreground">Microsoft Forms</strong>: uma linha por processo, cada pergunta em sua própria coluna. O sistema reconhece os cabeçalhos automaticamente e converte as datas.
                   </p>
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Trabalhador: </span>
-                    data_nascimento, tipo_evento (S-2500 ou S-2501)
+                    <span className="font-medium text-foreground">Tipo de evento: </span>
+                    derivado automaticamente — se "Gatilho S-2500" estiver preenchido → S-2500; se apenas "Gatilho S-2501" → S-2501.
                   </p>
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Processo: </span>
-                    numero_processo, data_admissao, data_desligamento, motivo_desligamento,
-                    tipo_contrato, aviso_previo, competencia_inicial (MM/AAAA), competencia_final (MM/AAAA)
-                  </p>
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Estabelecimento: </span>
-                    tipo_inscricao_estabelecimento, numero_inscricao_estabelecimento, cliente, escritorio
-                  </p>
-                  <p className="text-amber-700 font-medium">Datas: AAAA-MM-DD | Competências: MM/AAAA</p>
+                  <p className="text-amber-700 font-medium">Aceita .xlsx e .csv · Datas convertidas automaticamente de serial Excel</p>
                 </div>
 
                 <div
@@ -346,7 +583,7 @@ export default function Formularios() {
                   <input
                     ref={fileRef}
                     type="file"
-                    accept=".csv,.txt"
+                    accept=".xlsx,.xls,.csv"
                     className="hidden"
                     onChange={handleFileSelect}
                   />
@@ -359,7 +596,7 @@ export default function Formularios() {
                   ) : (
                     <div className="space-y-1">
                       <Upload className="h-6 w-6 text-muted-foreground mx-auto" />
-                      <p className="text-sm text-muted-foreground">Clique para selecionar arquivo CSV</p>
+                      <p className="text-sm text-muted-foreground">Clique para selecionar arquivo (.xlsx ou .csv)</p>
                     </div>
                   )}
                 </div>

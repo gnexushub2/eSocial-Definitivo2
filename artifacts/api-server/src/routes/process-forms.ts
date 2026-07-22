@@ -306,43 +306,130 @@ router.post("/process-forms/import", async (req, res): Promise<void> => {
       }
     }
   } else {
-    // ── Formato legado: uma linha por trabalhador ─────────────────────────
+    // ── Formato padrão: uma linha por trabalhador (inclui exportação MS Forms normalizada) ──
     for (const row of rows) {
       const nome = (row.nome_trabalhador ?? row.nome ?? "").trim();
       const cpf  = (row.cpf_trabalhador  ?? row.cpf  ?? "").trim();
-      const baseDec = row.base_decimo_terceiro ?? null;
-      const vrDec   = row.vr_decimo_terceiro   ?? null;
 
       if (!nome || !cpf) {
         errors.push(`Linha ignorada — nome ou CPF ausente: ${JSON.stringify(row)}`);
         continue;
       }
 
+      // Categoria do evento: campo explícito ou derivado dos gatilhos
+      let categoriaEvento = row.tipo_evento || null;
+      if (!categoriaEvento) {
+        if (row.gatilho_s2500) categoriaEvento = "S-2500";
+        else if (row.gatilho_s2501) categoriaEvento = "S-2501";
+      }
+
+      const v = (field: string) => row[field]?.trim() || null;
+
       try {
         await db.insert(processFormsTable).values({
+          // Trabalhador
           nomeReclamante:     nome,
           cpfReclamante:      cpf,
-          dataNascimento:     row.data_nascimento     ?? null,
-          numeroProcesso:     row.numero_processo     ?? null,
-          origemProcesso:     row.origem_processo     ?? null,
-          dataAdmissao:       row.data_admissao       ?? null,
-          dataDesligamento:   row.data_desligamento   ?? null,
-          motivoDesligamento: row.motivo_desligamento ?? null,
-          tipoContrato:       row.tipo_contrato       ?? null,
-          avisoPrevio:        row.aviso_previo        ?? null,
-          competenciaInicial: row.competencia_inicial ?? null,
-          competenciaFinal:   row.competencia_final   ?? null,
-          baseDecimoTerceiro: baseDec,
-          vrDecimoTerceiro:   vrDec,
-          irTipo:             row.tipo_ir             ?? null,
-          irBase:             row.base_ir             ?? null,
-          irImpDevido:        row.imp_devido_ir       ?? null,
-          categoriaEvento:    row.tipo_evento         ?? null,
-          cliente:            row.cliente ?? clienteGlobal ?? null,
-          escritorioInformante: row.escritorio        ?? null,
-          tipoInscricaoEstabelecimento:   row.tipo_inscricao_estabelecimento   ?? null,
-          numeroInscricaoEstabelecimento: row.numero_inscricao_estabelecimento ?? null,
-          repercussaoProcesso:            row.repercussao_processo             ?? null,
+          dataNascimento:     v("data_nascimento"),
+
+          // Processo
+          numeroProcesso:     v("numero_processo"),
+          origemProcesso:     v("origem_processo"),
+          observacoes:        v("observacoes"),
+          linkIntegra:        v("link_integra"),
+
+          // Vínculo empregatício
+          dataAdmissao:       v("data_admissao"),
+          dataDesligamento:   v("data_desligamento"),
+          motivoDesligamento: v("motivo_desligamento"),
+          tipoContrato:       v("tipo_contrato"),
+          avisoPrevio:        v("aviso_previo"),
+          statusContrato:     v("status_contrato"),
+          dataAvisoPrevio:    v("data_aviso_previo"),
+          regimeTrabalhista:  v("regime_trabalhista"),
+          regimePrevidenciario: v("regime_previdenciario"),
+          tempoParcial:       v("tempo_parcial"),
+
+          // Período
+          competenciaInicial: v("competencia_inicial"),
+          competenciaFinal:   v("competencia_final"),
+
+          // Evento
+          categoriaEvento,
+
+          // Escritório / cliente
+          cliente:              v("cliente") ?? clienteGlobal ?? null,
+          escritorioInformante: v("escritorio"),
+
+          // Declarante (empresa que faz a escrituração)
+          tipoAcao:                v("tipo_acao"),
+          razaoSocialDeclarante:   v("razao_social_declarante"),
+          cnpjDeclarante:          v("cnpj_declarante"),
+          tipoInscricaoDeclarante: v("tipo_inscricao_declarante"),
+          unidadeNegocioDeclarante: v("unidade_negocio_declarante"),
+
+          // Processo judicial
+          tipoProcesso:         v("tipo_processo"),
+          dataDistribuicao:     v("data_distribuicao"),
+          faseAtual:            v("fase_atual"),
+          comarca:              v("comarca"),
+          uf:                   v("uf"),
+          vara:                 v("vara"),
+
+          // Reclamada principal
+          razaoSocialReclamada:    v("razao_social_reclamada"),
+          tipoInscricaoReclamada:  v("tipo_inscricao_reclamada"),
+          cnpjReclamada:           v("cnpj_reclamada"),
+
+          // Sindicato
+          razaoSocialSindicato: v("razao_social_sindicato"),
+          cnpjSindicato:        v("cnpj_sindicato"),
+
+          // Cliente (estabelecimento pagador)
+          razaoSocialCliente:    v("razao_social_cliente"),
+          tipoInscricaoCliente:  v("tipo_inscricao_cliente"),
+          cnpjCliente:           v("cnpj_cliente"),
+          unidadeNegocioCliente: v("unidade_negocio_cliente"),
+
+          // CCP / NINTER
+          dataConciliacao:   v("data_conciliacao"),
+          ambitoConciliacao: v("ambito_conciliacao"),
+
+          // Gatilhos e estratégias
+          gatilhoS2500:           v("gatilho_s2500"),
+          gatilhoS2500Secundario: v("gatilho_s2500_secundario"),
+          obrigacaoDeferida:      v("obrigacao_deferida"),
+          prazoDeferido:          v("prazo_deferido"),
+          gatilhoS2501:           v("gatilho_s2501"),
+          estrategiaCalculos:     v("estrategia_calculos"),
+          estrategiaQuitacao:     v("estrategia_quitacao"),
+          fluxoNormalEsocial:     v("fluxo_normal_esocial"),
+          dataPagamentoContribuicoes: v("data_pagamento_contribuicoes"),
+          dataSentencaHomologacao:    v("data_sentenca_homologacao"),
+
+          // Situações especiais deferidas
+          reintegracao:           v("reintegracao"),
+          dataReintegracao:       v("data_reintegracao"),
+          unicidadeContratual:    v("unicidade_contratual"),
+          dataUnicidadeContratual: v("data_unicidade_contratual"),
+          sucessaoEmpresarial:    v("sucessao_empresarial"),
+          dataSucessaoEmpresarial: v("data_sucessao_empresarial"),
+          reconhecimentoCategoria: v("reconhecimento_categoria"),
+          novoCbo:                v("novo_cbo"),
+
+          // Repercussão
+          repercussaoProcesso: v("repercussao_processo"),
+
+          // Tributos (preenchidos na transmissão, mas aceitos se presentes)
+          irTipo:      v("tipo_ir"),
+          irBase:      v("base_ir"),
+          irImpDevido: v("imp_devido_ir"),
+          baseDecimoTerceiro: v("base_decimo_terceiro"),
+          vrDecimoTerceiro:   v("vr_decimo_terceiro"),
+
+          // Estabelecimento pagador
+          tipoInscricaoEstabelecimento:   v("tipo_inscricao_estabelecimento"),
+          numeroInscricaoEstabelecimento: v("numero_inscricao_estabelecimento"),
         });
         imported++;
       } catch (e) {
