@@ -87,47 +87,38 @@ const CSV_COLUMNS_LEGADO = [
 const REQUIRED_COLS = ["nome_trabalhador", "cpf_trabalhador"];
 
 function downloadModeloPlanilha() {
+  // Formulário: apenas dados do processo e do trabalhador.
+  // Valores e bases de cálculo (CP, FGTS, IR) são preenchidos pelos
+  // colaboradores na etapa de transmissão — não fazem parte deste modelo.
   const colunas = [
     "tipo_evento", "nome_trabalhador", "cpf_trabalhador", "data_nascimento",
     "numero_processo", "data_admissao", "data_desligamento", "motivo_desligamento",
-    "tipo_contrato", "aviso_previo", "competencia",
-    "base_cp_remuneracao", "base_cp_decimo_terceiro",
-    "preencher_fgts", "base_fgts", "base_fgts_sefip", "base_fgts_anterior",
-    "preencher_fgts_dec", "base_fgts_dec", "base_fgts_dec_sefip", "base_fgts_dec_anterior",
+    "tipo_contrato", "aviso_previo", "competencia_inicial", "competencia_final",
     "tipo_inscricao_estabelecimento", "numero_inscricao_estabelecimento",
-    "base_ir", "imp_devido_ir", "tipo_ir", "cliente", "escritorio",
+    "cliente", "escritorio",
   ];
 
   const exemplos = [
     [
       "S-2500", "João da Silva Santos", "123.456.789-00", "1985-03-15",
       "0001234-56.2023.5.02.0001", "2018-06-01", "2023-08-31", "Sem justa causa",
-      "Prazo indeterminado", "Indenizado", "01/2023",
-      "12500.00", "12500.00",
-      "Não", "", "", "",
-      "Não", "", "", "",
+      "Prazo indeterminado", "Indenizado", "01/2023", "08/2023",
       "CNPJ", "00.000.000/0001-00",
-      "", "", "", "Empresa ABC Ltda", "Escritório SP",
-    ],
-    [
-      "S-2500", "João da Silva Santos", "123.456.789-00", "1985-03-15",
-      "0001234-56.2023.5.02.0001", "2018-06-01", "2023-08-31", "Sem justa causa",
-      "Prazo indeterminado", "Indenizado", "02/2023",
-      "12500.00", "0.00",
-      "Sim", "12500.00", "0.00", "0.00",
-      "Não", "", "", "",
-      "CNPJ", "00.000.000/0001-00",
-      "", "", "", "Empresa ABC Ltda", "Escritório SP",
+      "Empresa ABC Ltda", "Escritório SP",
     ],
     [
       "S-2501", "Maria Oliveira Costa", "987.654.321-00", "1990-07-22",
       "0002345-67.2023.5.15.0030", "2015-01-10", "2023-07-15", "Rescisão indireta",
-      "Prazo indeterminado", "Trabalhado", "01/2023",
-      "8333.33", "8333.33",
-      "Sim", "8333.33", "0.00", "0.00",
-      "Não", "", "", "",
+      "Prazo indeterminado", "Trabalhado", "01/2023", "07/2023",
       "CNPJ", "11.111.111/0001-00",
-      "25000.00", "3750.00", "RRA", "Empresa XYZ SA", "Escritório RJ",
+      "Empresa XYZ SA", "Escritório RJ",
+    ],
+    [
+      "S-2500", "Ana Paula Ferreira", "222.333.444-55", "1992-04-18",
+      "0003456-78.2023.5.09.0012", "2020-03-01", "2023-06-30", "Acordo",
+      "Prazo indeterminado", "Não houve", "01/2023", "06/2023",
+      "CNPJ", "22.222.222/0001-00",
+      "Indústrias Brasil Ltda", "Escritório SP",
     ],
   ];
 
@@ -327,28 +318,25 @@ export default function Formularios() {
                       Baixar Modelo
                     </Button>
                   </div>
-                  <p className="text-muted-foreground">Uma linha por <strong className="text-foreground">competência por trabalhador</strong>. Linhas com mesmo CPF são agrupadas automaticamente em um único formulário.</p>
+                  <p className="text-muted-foreground">Uma linha por trabalhador. Cada campo em sua própria coluna. Os valores e bases de cálculo são preenchidos pelos colaboradores na transmissão.</p>
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Obrigatórias (*): </span>
-                    nome_trabalhador, cpf_trabalhador, competencia (MM/AAAA)
+                    nome_trabalhador, cpf_trabalhador
                   </p>
                   <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Valores por competência: </span>
-                    base_cp_remuneracao, base_cp_decimo_terceiro, preencher_fgts (Sim/Não),
-                    base_fgts, base_fgts_sefip, base_fgts_anterior,
-                    preencher_fgts_dec (Sim/Não), base_fgts_dec, base_fgts_dec_sefip, base_fgts_dec_anterior
-                  </p>
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">Contrato: </span>
-                    tipo_inscricao_estabelecimento, numero_inscricao_estabelecimento
+                    <span className="font-medium text-foreground">Trabalhador: </span>
+                    data_nascimento, tipo_evento (S-2500 ou S-2501)
                   </p>
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">Processo: </span>
-                    tipo_evento (S-2500 ou S-2501), numero_processo, data_nascimento, data_admissao,
-                    data_desligamento, motivo_desligamento, tipo_contrato, aviso_previo,
-                    base_ir, imp_devido_ir, tipo_ir, cliente, escritorio
+                    numero_processo, data_admissao, data_desligamento, motivo_desligamento,
+                    tipo_contrato, aviso_previo, competencia_inicial (MM/AAAA), competencia_final (MM/AAAA)
                   </p>
-                  <p className="text-amber-700 font-medium">Datas: AAAA-MM-DD | Competências: MM/AAAA | Cada campo em sua própria coluna</p>
+                  <p className="text-muted-foreground">
+                    <span className="font-medium text-foreground">Estabelecimento: </span>
+                    tipo_inscricao_estabelecimento, numero_inscricao_estabelecimento, cliente, escritorio
+                  </p>
+                  <p className="text-amber-700 font-medium">Datas: AAAA-MM-DD | Competências: MM/AAAA</p>
                 </div>
 
                 <div
