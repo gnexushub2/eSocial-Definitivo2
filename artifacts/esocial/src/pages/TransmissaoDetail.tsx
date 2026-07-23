@@ -1,8 +1,12 @@
-import { useState } from "react";
-import { useParams, Link } from "wouter";
+import { useState, useEffect } from "react";
+import { useParams, Link, useLocation } from "wouter";
 import AppLayout from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StatusBadge from "@/components/StatusBadge";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -14,9 +18,13 @@ import {
   type TransmissionDetail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RotateCcw, Copy, Check, Download, FileJson, Search, RefreshCw } from "lucide-react";
+import { ArrowLeft, RotateCcw, Copy, Check, Download, FileJson, Search, RefreshCw, FileEdit } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+interface CertOption { id: number; name: string; cpf: string; validUntil?: string | null; }
 
 function XmlBlock({ xml }: { xml: string }) {
   const [copied, setCopied] = useState(false);
@@ -63,6 +71,22 @@ export default function TransmissaoDetail() {
   const id = Number(params.id);
   const { toast } = useToast();
   const qc = useQueryClient();
+  const [, navigate] = useLocation();
+
+  // ── Retificar dialog state ────────────────────────────────────────────────
+  const [retifOpen, setRetifOpen] = useState(false);
+  const [retifNrRecS2500, setRetifNrRecS2500] = useState("");
+  const [retifNrRecS2501, setRetifNrRecS2501] = useState("");
+  const [retifCertId, setRetifCertId] = useState<string>("");
+  const [retifLoading, setRetifLoading] = useState(false);
+  const [certs, setCerts] = useState<CertOption[]>([]);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/certificates`)
+      .then((r) => r.json())
+      .then((data: CertOption[]) => setCerts(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
 
   const { data: tx, isLoading } = useGetTransmission<TransmissionDetail>(id, {
     query: { enabled: !!id, queryKey: getGetTransmissionQueryKey(id) },
@@ -102,6 +126,50 @@ export default function TransmissaoDetail() {
         }),
     },
   });
+
+  async function handleRetificar() {
+    if (!tx) return;
+    const hasS2500 = tx.eventType === "S2500" || tx.eventType === "S2500_S2501";
+    const hasS2501 = tx.eventType === "S2501" || tx.eventType === "S2500_S2501";
+
+    if (hasS2500 && !retifNrRecS2500.trim()) {
+      toast({ title: "Informe o nrRec do evento S-2500", variant: "destructive" });
+      return;
+    }
+    if (hasS2501 && !retifNrRecS2501.trim()) {
+      toast({ title: "Informe o nrRec do evento S-2501", variant: "destructive" });
+      return;
+    }
+
+    setRetifLoading(true);
+    try {
+      const body: Record<string, unknown> = {};
+      if (retifNrRecS2500.trim()) body.nrRecS2500 = retifNrRecS2500.trim();
+      if (retifNrRecS2501.trim()) body.nrRecS2501 = retifNrRecS2501.trim();
+      if (retifCertId) body.certificateId = Number(retifCertId);
+
+      const res = await fetch(`${BASE}/api/transmissions/${tx.id}/retificar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: res.statusText }));
+        throw new Error(err.error ?? "Erro desconhecido");
+      }
+
+      const newTx = await res.json();
+      qc.invalidateQueries({ queryKey: getListTransmissionsQueryKey() });
+      toast({ title: `Retificação criada — Transmissão #${newTx.id}` });
+      setRetifOpen(false);
+      navigate(`/transmissoes/${newTx.id}`);
+    } catch (err) {
+      toast({ title: "Erro ao retificar", description: String(err), variant: "destructive" });
+    } finally {
+      setRetifLoading(false);
+    }
+  }
 
   if (isLoading) {
     return (
@@ -164,12 +232,93 @@ export default function TransmissaoDetail() {
     URL.revokeObjectURL(url);
   }
 
-  const canConsultar =
-    tx.status === "sent" && !!tx.protocoloEsocial;
-
+  const canConsultar = tx.status === "sent" && !!tx.protocoloEsocial;
+  const canRetificar = tx.status === "sent" || tx.status === "xml_generated" || tx.consultaStatus === "processado";
   const hasAssinado = Boolean(tx.xmlAssinadoS2500 || tx.xmlAssinadoS2501);
+  const hasS2500 = tx.eventType === "S2500" || tx.eventType === "S2500_S2501";
+  const hasS2501 = tx.eventType === "S2501" || tx.eventType === "S2500_S2501";
 
   return (
+    <>
+    {/* ── Dialog de Retificação ─────────────────────────────────────────────── */}
+    <Dialog open={retifOpen} onOpenChange={setRetifOpen}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileEdit className="h-4 w-4 text-primary" />
+            Retificar Transmissão #{tx.id}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <p className="text-sm text-muted-foreground">
+            A retificação envia um novo evento com <code className="text-xs bg-muted px-1 rounded">indRetif=2</code> ao
+            eSocial corrigindo o evento original. Informe o <strong>nrRec</strong> retornado pelo eSocial quando o
+            evento original foi processado (disponível na resposta da consulta do webservice).
+          </p>
+
+          {hasS2500 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="nrRecS2500">nrRec — S-2500 <span className="text-destructive">*</span></Label>
+              <Input
+                id="nrRecS2500"
+                placeholder="Ex: 1.8.20250101000000000000100000000"
+                value={retifNrRecS2500}
+                onChange={(e) => setRetifNrRecS2500(e.target.value)}
+                className="font-mono text-xs"
+              />
+              <p className="text-xs text-muted-foreground">Número de recibo do evento S-2500 aceito pelo eSocial.</p>
+            </div>
+          )}
+
+          {hasS2501 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="nrRecS2501">nrRec — S-2501 <span className="text-destructive">*</span></Label>
+              <Input
+                id="nrRecS2501"
+                placeholder="Ex: 2.8.20250101000000000000100000001"
+                value={retifNrRecS2501}
+                onChange={(e) => setRetifNrRecS2501(e.target.value)}
+                className="font-mono text-xs"
+              />
+              <p className="text-xs text-muted-foreground">Número de recibo do evento S-2501 aceito pelo eSocial.</p>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label>Certificado Digital</Label>
+            <Select value={retifCertId} onValueChange={setRetifCertId}>
+              <SelectTrigger>
+                <SelectValue placeholder={certs.length === 0 ? "Nenhum certificado cadastrado" : "Selecionar certificado…"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="original">Usar o mesmo da transmissão original</SelectItem>
+                {certs.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name} — CPF {c.cpf}
+                    {c.validUntil ? ` (válido até ${c.validUntil})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Se não selecionar, usa o certificado da transmissão original.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setRetifOpen(false)} disabled={retifLoading}>
+              Cancelar
+            </Button>
+            <Button onClick={handleRetificar} disabled={retifLoading}>
+              {retifLoading ? <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <FileEdit className="h-3.5 w-3.5 mr-1.5" />}
+              Gerar Retificação
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+
     <AppLayout
       title={`Transmissão #${tx.id}`}
       actions={
@@ -200,6 +349,21 @@ export default function TransmissaoDetail() {
                 <Search className="h-3.5 w-3.5 mr-1.5" />
               )}
               Consultar Protocolo
+            </Button>
+          )}
+          {canRetificar && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setRetifNrRecS2500("");
+                setRetifNrRecS2501("");
+                setRetifCertId("original");
+                setRetifOpen(true);
+              }}
+            >
+              <FileEdit className="h-3.5 w-3.5 mr-1.5" />
+              Retificar
             </Button>
           )}
           {tx.status === "error" && (
@@ -391,5 +555,6 @@ export default function TransmissaoDetail() {
         )}
       </div>
     </AppLayout>
+    </>
   );
 }

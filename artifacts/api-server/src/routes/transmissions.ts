@@ -382,6 +382,92 @@ router.post("/transmissions/:id/retry", async (req, res): Promise<void> => {
   res.json(formatTransmission(updated));
 });
 
+// ─── Retificar transmissão ────────────────────────────────────────────────
+// Cria uma nova transmissão com indRetif=2 baseada nos dados da original.
+// O frontend passa nrRecS2500 / nrRecS2501 (recibo do evento aceito pelo eSocial)
+// e, opcionalmente, overrides nos campos s2500/s2501 para corrigir dados.
+router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
+
+  const [original] = await db
+    .select()
+    .from(transmissionsTable)
+    .where(eq(transmissionsTable.id, id));
+  if (!original) { res.status(404).json({ error: "Transmissão não encontrada" }); return; }
+
+  const body = req.body as {
+    nrRecS2500?: string;
+    nrRecS2501?: string;
+    s2500Overrides?: Record<string, unknown>;
+    s2501Overrides?: Record<string, unknown>;
+    certificateId?: number;
+  };
+
+  // Carrega extraData original
+  let extraData: {
+    s2500?: Record<string, unknown>;
+    s2501?: Record<string, unknown>;
+    processForm?: typeof processFormsTable.$inferSelect;
+    retificacaoDe?: number;
+  } = {};
+  try {
+    if (original.extraData) extraData = JSON.parse(original.extraData);
+  } catch { /* ignore */ }
+
+  // Mescla dados originais com overrides + força indRetif=2 e nrRec
+  const hasS2500 = original.eventType === "S2500" || original.eventType === "S2500_S2501";
+  const hasS2501 = original.eventType === "S2501" || original.eventType === "S2500_S2501";
+
+  const newS2500 = hasS2500
+    ? { ...(extraData.s2500 ?? {}), ...(body.s2500Overrides ?? {}), indRetif: "2", nrRec: body.nrRecS2500 ?? "" }
+    : null;
+
+  const newS2501 = hasS2501
+    ? { ...(extraData.s2501 ?? {}), ...(body.s2501Overrides ?? {}), indRetif: "2", nrRec: body.nrRecS2501 ?? "" }
+    : null;
+
+  const newExtraData = JSON.stringify({
+    s2500: newS2500,
+    s2501: newS2501,
+    processForm: extraData.processForm ?? null,
+    retificacaoDe: id,
+  });
+
+  const [newTx] = await db
+    .insert(transmissionsTable)
+    .values({
+      cnpjEmpregador: original.cnpjEmpregador,
+      ambiente: original.ambiente,
+      status: "processing",
+      eventType: original.eventType,
+      employeeCount: original.employeeCount,
+      certificateId: body.certificateId ?? original.certificateId ?? null,
+      formId: original.formId ?? null,
+      extraData: newExtraData,
+    })
+    .returning();
+
+  // Copia funcionários vinculados à transmissão original
+  const employees = await db
+    .select()
+    .from(employeesTable)
+    .where(eq(employeesTable.transmissionId, id));
+
+  if (employees.length > 0) {
+    await db.insert(employeesTable).values(
+      employees.map(({ id: _id, transmissionId: _tid, createdAt: _ca, ...rest }) => ({
+        ...rest,
+        transmissionId: newTx.id,
+      })),
+    );
+  }
+
+  doTransmit(newTx.id).catch(() => {});
+
+  res.status(201).json(formatTransmission(newTx));
+});
+
 // ─── Consultar protocolo no eSocial ────────────────────────────────────────
 router.post("/transmissions/:id/consultar", async (req, res): Promise<void> => {
   const params = ConsultarTransmissionParams.safeParse({ id: Number(req.params.id) });
