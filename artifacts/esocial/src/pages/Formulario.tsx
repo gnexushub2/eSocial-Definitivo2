@@ -710,7 +710,15 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3">
             <Field label="Origem do processo" num={1}>
               <Sel value={form.origemProcesso} onChange={set("origemProcesso")}
-                options={["Processo Judicial Trabalhista", "CCP (Comissão de Conciliação Prévia)", "NINTER"]} />
+                options={[
+                  "1 — Reclamatória trabalhista",
+                  "2 — Acordo PERT",
+                  "3 — Acordo extrajudicial / CCP / NINTER",
+                  "4 — Termo de Ajuste de Conduta (TAC)",
+                  "5 — Ação rescisória",
+                  "6 — Acordo homologado em juízo",
+                  "7 — Conciliação judicial",
+                ]} />
             </Field>
             <Field label="Número do processo trabalhista" num={2}>
               <TextInput value={form.numeroProcesso} onChange={set("numeroProcesso")} placeholder="0000000-00.0000.0.00.0000" />
@@ -732,7 +740,7 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
             <Field label="O trânsito em julgado ocorreu?" num={5}>
               <YesNo value={form.transitoJulgado} onChange={set("transitoJulgado")} />
             </Field>
-            {form.origemProcesso === "Processo Judicial Trabalhista" && (
+            {(["Processo Judicial Trabalhista", "1 — Reclamatória trabalhista", "5 — Ação rescisória", "6 — Acordo homologado em juízo", "7 — Conciliação judicial"].includes(form.origemProcesso)) && (
               <>
                 <Field label="UF da vara" hint="Estado onde tramita o processo">
                   <Select
@@ -870,7 +878,21 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
 
             <Field label="Tipo de contrato" num={14}>
               <Sel value={form.tipoContrato} onChange={set("tipoContrato")}
-                options={["Prazo indeterminado", "Prazo determinado", "Trabalho temporário", "Avulso", "Doméstico", "Aprendiz", "Intermitente"]} />
+                options={[
+                  "1 — Empregado — Geral (inclusive doméstico e rural)",
+                  "2 — Trabalhador avulso portuário",
+                  "3 — Trabalhador avulso não portuário",
+                  "4 — Contrib. Individual — Diretor sem FGTS",
+                  "5 — Contrib. Individual — Diretor com FGTS",
+                  "6 — Contrib. Individual — Transportador rodoviário",
+                  "7 — Trabalhador com vínculo formalizado em período anterior ao eSocial",
+                  "8 — Trabalhador temporário",
+                  "9 — Aprendiz",
+                  "10 — Trabalhador Rural — Empregado",
+                  "11 — Trabalhador Rural — Imóvel Rural (Safrista)",
+                  "12 — Doméstico",
+                  "13 — Intermitente",
+                ]} />
             </Field>
             <Field label="Data de admissão reconhecida" num={15} hint="Formato eSocial: AAAA-MM-DD">
               <TextInput type="date" value={form.dataAdmissao} onChange={set("dataAdmissao")} />
@@ -881,18 +903,29 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
             <Field label="Motivo do desligamento" num={17}>
               <Sel value={form.motivoDesligamento} onChange={set("motivoDesligamento")}
                 options={[
-                  "Sem justa causa",
-                  "Pedido de demissão",
-                  "Rescisão indireta",
-                  "Término contrato",
-                  "Justa causa",
-                  "Acordo",
-                  "Outros",
+                  "01 — Rescisão c/ justa causa — iniciativa do empregado (art. 482)",
+                  "02 — Rescisão s/ justa causa — iniciativa do empregador",
+                  "03 — Rescisão antecipada a termo — empregador",
+                  "04 — Rescisão antecipada a termo — empregado",
+                  "05 — Término contrato a prazo c/ aviso",
+                  "06 — Término contrato a prazo s/ aviso",
+                  "07 — Rescisão por justa causa — empregador",
+                  "08 — Rescisão indireta (art. 483 CLT)",
+                  "09 — Rescisão por culpa recíproca",
+                  "10 — Falecimento do empregado",
+                  "11 — Pedido de demissão s/ justa causa",
+                  "12 — Término de contrato de aprendiz",
+                  "34 — Acordo empregado/empregador (art. 484-A CLT)",
+                  "99 — Outros",
                 ]} />
             </Field>
-            <Field label="Houve aviso prévio?" num={18}>
+            <Field label="Indicativo de aviso prévio" num={18}>
               <Sel value={form.avisoPrevio} onChange={set("avisoPrevio")}
-                options={["Trabalhado", "Indenizado", "Não houve"]} />
+                options={[
+                  "1 — Trabalhado",
+                  "2 — Indenizado pelo empregador",
+                  "3 — Dispensado do cumprimento",
+                ]} />
             </Field>
             <Field label="Houve FGTS devido?" num={19}>
               <YesNo value={form.fgtsDev} onChange={set("fgtsDev")} />

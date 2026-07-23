@@ -190,31 +190,54 @@ const D25O1_DEF: D25o1 = {
 };
 
 // ─── Mapping helpers ──────────────────────────────────────────────────────────
+// Extract leading numeric code from strings like "01 — Foo" or "1 — Bar"
+function _code(v: string): string | null {
+  return v.match(/^(\d+)/)?.[1] ?? null;
+}
+
 function mapTpContr(v?: string | null): string {
-  const m: Record<string, string> = {
-    "Prazo indeterminado": "1", "Prazo determinado": "2",
-    "Trabalho temporário": "3", "Avulso": "4",
-    "Doméstico": "5", "Aprendiz": "6", "Intermitente": "7",
+  if (!v) return "1";
+  const c = _code(v);
+  if (c) return c;
+  // Legacy form values (before eSocial-aligned labels)
+  const legacy: Record<string, string> = {
+    "Prazo indeterminado": "1",
+    "Prazo determinado": "1",
+    "Trabalho temporário": "8",
+    "Avulso": "3",
+    "Doméstico": "12",
+    "Aprendiz": "9",
+    "Intermitente": "13",
   };
-  return v ? (m[v] ?? "1") : "1";
+  return legacy[v] ?? "1";
 }
 function mapMtvDeslig(v?: string | null): string {
-  const m: Record<string, string> = {
+  if (!v) return "99";
+  const c = _code(v);
+  if (c) return c.padStart(2, "0");
+  // Legacy form values
+  const legacy: Record<string, string> = {
     "Sem justa causa": "02", "Pedido de demissão": "11",
     "Rescisão indireta": "08", "Término contrato": "05",
     "Justa causa": "07", "Acordo": "34", "Outros": "99",
   };
-  return v ? (m[v] ?? "99") : "99";
+  return legacy[v] ?? "99";
 }
 function mapAvPrev(v?: string | null): string {
   if (!v) return "3";
+  const c = _code(v);
+  if (c) return c;
+  // Legacy form values
   if (v === "Trabalhado") return "1";
   if (v === "Indenizado") return "2";
-  return "3";
+  return "3"; // "Não houve" / fallback → Dispensado
 }
 function mapOrigem(v?: string | null): string {
   if (!v) return "1";
-  if (v.includes("CCP") || v.includes("NINTER") || v.includes("Extrajudicial")) return "3";
+  const c = _code(v);
+  if (c && /^[1-7]$/.test(c)) return c;
+  // Legacy form values
+  if (v.includes("CCP") || v.includes("NINTER") || v.includes("Extrajudicial") || v.includes("extrajudicial")) return "3";
   if (v.includes("TAC")) return "4";
   if (v.includes("PERT")) return "2";
   if (/rescis/i.test(v)) return "5";
