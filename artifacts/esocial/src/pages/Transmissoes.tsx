@@ -12,14 +12,14 @@ import { useToast } from "@/hooks/use-toast";
 import {
   useListTransmissions,
   getListTransmissionsQueryKey,
+  useListCertificates,
+  getListCertificatesQueryKey,
   type Transmission,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Send, ArrowRight, Plus, FileEdit, RotateCcw, RefreshCw } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-interface CertOption { id: number; name: string; cpf: string; validUntil?: string | null; }
 
 export default function Transmissoes() {
   const { data: transmissions, isLoading } = useListTransmissions({
@@ -35,8 +35,7 @@ export default function Transmissoes() {
   const [retifNrRecS2501, setRetifNrRecS2501] = useState("");
   const [retifCertId, setRetifCertId] = useState("original");
   const [retifLoading, setRetifLoading] = useState(false);
-  const [certs, setCerts] = useState<CertOption[]>([]);
-  const [certsLoaded, setCertsLoaded] = useState(false);
+  const { data: certs = [] } = useListCertificates({ query: { queryKey: getListCertificatesQueryKey() } });
 
   // ── Retransmitir ──────────────────────────────────────────────────────────
   const [retryingId, setRetryingId] = useState<number | null>(null);
@@ -46,12 +45,6 @@ export default function Transmissoes() {
     setRetifNrRecS2500("");
     setRetifNrRecS2501("");
     setRetifCertId("original");
-    if (!certsLoaded) {
-      fetch(`${BASE}/api/certificates`)
-        .then((r) => r.json())
-        .then((data: CertOption[]) => { setCerts(Array.isArray(data) ? data : []); setCertsLoaded(true); })
-        .catch(() => {});
-    }
   }
 
   async function handleRetificar() {

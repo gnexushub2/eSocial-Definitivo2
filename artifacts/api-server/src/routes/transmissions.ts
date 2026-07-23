@@ -379,6 +379,78 @@ router.get("/transmissions/:id", async (req, res): Promise<void> => {
   });
 });
 
+// ─── Retification seed ─────────────────────────────────────────────────────
+// Devolve os dados necessários para pré-preencher o formulário de retificação:
+// extraData original (s2500/s2501) + nrRec extraído do consultaResponse.
+router.get("/transmissions/:id/retification-seed", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
+
+  const [tx] = await db
+    .select()
+    .from(transmissionsTable)
+    .where(eq(transmissionsTable.id, id));
+  if (!tx) { res.status(404).json({ error: "Transmissão não encontrada" }); return; }
+
+  let extraData: {
+    s2500?: Record<string, unknown>;
+    s2501?: Record<string, unknown>;
+    processForm?: unknown;
+    retificacaoDe?: number;
+  } = {};
+  try { if (tx.extraData) extraData = JSON.parse(tx.extraData); } catch { /* ignore */ }
+
+  // Extrai todas as ocorrências de <nrRec> do consultaResponse
+  const nrRecs: string[] = [];
+  if (tx.consultaResponse) {
+    for (const m of tx.consultaResponse.matchAll(/<nrRec>([^<]+)<\/nrRec>/g)) {
+      const v = m[1].trim();
+      if (v) nrRecs.push(v);
+    }
+  }
+
+  let nrRecS2500: string | null = null;
+  let nrRecS2501: string | null = null;
+
+  if (tx.eventType === "S2500") {
+    nrRecS2500 =
+      nrRecs[0] ??
+      (extraData.s2500?.nrRec as string | undefined) ??
+      tx.protocoloEsocial ??
+      null;
+  } else if (tx.eventType === "S2501") {
+    nrRecS2501 =
+      nrRecs[0] ??
+      (extraData.s2501?.nrRec as string | undefined) ??
+      tx.protocoloEsocial ??
+      null;
+  } else if (tx.eventType === "S2500_S2501") {
+    nrRecS2500 =
+      nrRecs[0] ??
+      (extraData.s2500?.nrRec as string | undefined) ??
+      tx.protocoloEsocial ??
+      null;
+    nrRecS2501 =
+      nrRecs[1] ??
+      nrRecs[0] ??
+      (extraData.s2501?.nrRec as string | undefined) ??
+      tx.protocoloEsocial ??
+      null;
+  }
+
+  res.json({
+    id: tx.id,
+    cnpjEmpregador: tx.cnpjEmpregador,
+    ambiente: tx.ambiente,
+    eventType: tx.eventType,
+    formId: tx.formId ?? null,
+    nrRecS2500,
+    nrRecS2501,
+    s2500: extraData.s2500 ?? null,
+    s2501: extraData.s2501 ?? null,
+  });
+});
+
 // ─── Download XML ──────────────────────────────────────────────────────────
 router.get("/transmissions/:id/xml", async (req, res): Promise<void> => {
   const params = GetTransmissionXmlParams.safeParse({ id: Number(req.params.id) });

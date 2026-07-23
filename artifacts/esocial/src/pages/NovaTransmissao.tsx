@@ -1256,6 +1256,122 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
   );
 }
 
+// ─── Retification seed helpers ────────────────────────────────────────────────
+const _arr = (x: unknown) => (Array.isArray(x) ? x as Array<Record<string, unknown>> : []);
+const _str = (v: unknown, fb = "") => (v != null ? String(v) : fb);
+
+// Reconstrói o estado D25 a partir dos dados armazenados em extraData.s2500.
+function seedToD25(s: Record<string, unknown>, nrRec: string): D25 {
+  const arr = _arr;
+  const str = _str;
+
+  // Reconstrói bcBases a partir dos arrays de FGTS e CP
+  const byPerRef = new Map<string, BcBase>();
+  const ensure = (perRef: string) => {
+    if (!byPerRef.has(perRef))
+      byPerRef.set(perRef, { perRef, vrBcCP: "", vrBcCPDec: "", grauExposicao: "", vrBcFGTS: "" });
+    return byPerRef.get(perRef)!;
+  };
+  arr(s.infoBCFGTS).forEach(r => { ensure(str(r.perRef)).vrBcFGTS = str(r.vrBcFGTS); });
+  arr(s.infoCPCalc).forEach(r => { ensure(str(r.perRef)).vrBcCP = str(r.vrBcCP); });
+  arr(s.infoCPCalcDec).forEach(r => { ensure(str(r.perRef)).vrBcCPDec = str(r.vrBcCP); });
+  const ag = s.infoAgNocivo as Record<string, unknown> | undefined;
+  if (ag?.grauExposicao) {
+    const first = byPerRef.values().next().value;
+    if (first) first.grauExposicao = str(ag.grauExposicao);
+  }
+
+  return {
+    ...D25_DEF,
+    indRetif: "2",
+    nrRec,
+    procEmi: str(s.procEmi, D25_DEF.procEmi),
+    verProc: str(s.verProc, D25_DEF.verProc),
+    tpInsc: str(s.tpInscEmpregador, D25_DEF.tpInsc),
+    nrInsc: str(s.nrInsc),
+    nrProc: str(s.nrProc),
+    origem: str(s.origem, D25_DEF.origem),
+    obsProc: str(s.obsProc),
+    dtSent: str(s.dtSent),
+    ufVara: str(s.ufVara),
+    codMunic: str(s.codMunic),
+    idVara: str(s.idVara),
+    cpfTrab: str(s.cpfTrab),
+    nmTrab: str(s.nmTrab),
+    dtNascto: str(s.dtNascto),
+    nis: str(s.nis),
+    matricula: str(s.matricula),
+    tpContr: str(s.tpContr, D25_DEF.tpContr),
+    dtAdm: str(s.dtAdmOrig),
+    dtDeslig: str(s.dtDeslig),
+    mtvDeslig: str(s.mtvDeslig, D25_DEF.mtvDeslig),
+    indAvPrev: str(s.indAvPrev, D25_DEF.indAvPrev),
+    reconhVinculo: str(s.reconhecimentoVinculo, D25_DEF.reconhVinculo),
+    reintegrado: str(s.reintegrado, D25_DEF.reintegrado),
+    reconhCateg: str(s.reconhCateg, D25_DEF.reconhCateg),
+    reconhNatAtiv: str(s.reconhNatAtiv, D25_DEF.reconhNatAtiv),
+    reconhMtvDeslig: str(s.reconhMtvDeslig, D25_DEF.reconhMtvDeslig),
+    tpRegTrab: str(s.tpRegTrab, D25_DEF.tpRegTrab),
+    tpRegPrev: str(s.tpRegPrev, D25_DEF.tpRegPrev),
+    codCateg: str(s.codCateg),
+    iniProc: str(s.iniProc),
+    fimProc: str(s.fimProc),
+    repercussao: str(s.repercussao, D25_DEF.repercussao),
+    indIndenSD: s.indIndenSD === "S" || s.indIndenSD === true,
+    indIndenAbono: s.indIndenAbono === "S" || s.indIndenAbono === true,
+    bcBases: Array.from(byPerRef.values()),
+  };
+}
+
+// Reconstrói o estado D25o1 a partir dos dados armazenados em extraData.s2501.
+function seedToD25o1(s: Record<string, unknown>, nrRec: string): D25o1 {
+  const arr = _arr;
+  const str = _str;
+
+  const cpMensal = arr(s.infoCPMensal).map(r => ({
+    perRef: str(r.perRef),
+    vrBcCP: str(r.vrBcCP ?? r.brBasCP),
+    vrCPSeg: str(r.vrCPSeg ?? r.vlrCPSeg),
+    vrCPEmp: str(r.vrCPEmp ?? r.vlrCPEmp),
+    vrCPSat: str(r.vrCPSat ?? r.vlrCPSat),
+  }));
+  const cpDec = arr(s.infoCPDec).map(r => ({
+    perRef: str(r.perRef),
+    vrBcCP: str(r.vrBcCP ?? r.brBasCP),
+    vrCPSeg: str(r.vrCPSeg ?? r.vlrCPSeg),
+    vrCPEmp: str(r.vrCPEmp ?? r.vlrCPEmp),
+    vrCPSat: str(r.vrCPSat ?? r.vlrCPSat),
+  }));
+
+  return {
+    ...D25O1_DEF,
+    indRetif: "2",
+    nrRec,
+    procEmi: str(s.procEmi, D25O1_DEF.procEmi),
+    verProc: str(s.verProc, D25O1_DEF.verProc),
+    tpInsc: str(s.tpInscEmpregador, D25O1_DEF.tpInsc),
+    nrInsc: str(s.nrInsc),
+    nrProc: str(s.nrProc),
+    obsProc: str(s.obsProc),
+    cpfTrab: str(s.cpfTrab),
+    nmTrab: str(s.nmTrab),
+    dtPgto: str(s.dtPgto),
+    temIR: !!(s.tpIR),
+    tpIR: str(s.tpIR, D25O1_DEF.tpIR),
+    baseIR: s.baseIR != null ? str(s.baseIR) : "",
+    impDevido: s.impDevido != null ? str(s.impDevido) : "",
+    temCP: cpMensal.length > 0 || cpDec.length > 0,
+    cpMensal,
+    cpDec,
+    temFGTS: s.temFGTS === true || s.vrBcFGTS != null,
+    dtArqBase: str(s.dtArqBase),
+    percFGTS: str(s.percFGTS, D25O1_DEF.percFGTS),
+    vrBcFGTS: s.vrBcFGTS != null ? str(s.vrBcFGTS) : "",
+    vrFGTS: s.vrFGTS != null ? str(s.vrFGTS) : "",
+    tributacoes: (Array.isArray(s.tributacoes) ? s.tributacoes : []) as TribRow[],
+  };
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function NovaTransmissao() {
   const [, setLocation] = useLocation();

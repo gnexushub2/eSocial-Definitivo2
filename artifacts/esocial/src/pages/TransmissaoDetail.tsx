@@ -15,6 +15,8 @@ import {
   useRetryTransmission,
   useConsultarTransmission,
   getListTransmissionsQueryKey,
+  useListCertificates,
+  getListCertificatesQueryKey,
   type TransmissionDetail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,8 +25,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-interface CertOption { id: number; name: string; cpf: string; validUntil?: string | null; }
 
 function XmlBlock({ xml }: { xml: string }) {
   const [copied, setCopied] = useState(false);
@@ -79,14 +79,8 @@ export default function TransmissaoDetail() {
   const [retifNrRecS2501, setRetifNrRecS2501] = useState("");
   const [retifCertId, setRetifCertId] = useState<string>("");
   const [retifLoading, setRetifLoading] = useState(false);
-  const [certs, setCerts] = useState<CertOption[]>([]);
 
-  useEffect(() => {
-    fetch(`${BASE}/api/certificates`)
-      .then((r) => r.json())
-      .then((data: CertOption[]) => setCerts(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, []);
+  const { data: certs = [] } = useListCertificates({ query: { queryKey: getListCertificatesQueryKey() } });
 
   const { data: tx, isLoading } = useGetTransmission<TransmissionDetail>(id, {
     query: { enabled: !!id, queryKey: getGetTransmissionQueryKey(id) },
