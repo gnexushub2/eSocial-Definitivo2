@@ -233,7 +233,13 @@ export default function TransmissaoDetail() {
   }
 
   const canConsultar = tx.status === "sent" && !!tx.protocoloEsocial;
-  const canRetificar = tx.status === "sent" || tx.status === "xml_generated" || tx.consultaStatus === "processado";
+  // Retificar disponível para transmissões enviadas/processadas E também com erro
+  // (erro pode ser de envio, mas o eSocial pode já ter aceito uma versão anterior)
+  const canRetificar =
+    tx.status === "sent" ||
+    tx.status === "xml_generated" ||
+    tx.status === "error" ||
+    tx.consultaStatus === "processado";
   const hasAssinado = Boolean(tx.xmlAssinadoS2500 || tx.xmlAssinadoS2501);
   const hasS2500 = tx.eventType === "S2500" || tx.eventType === "S2500_S2501";
   const hasS2501 = tx.eventType === "S2501" || tx.eventType === "S2500_S2501";
@@ -351,21 +357,6 @@ export default function TransmissaoDetail() {
               Consultar Protocolo
             </Button>
           )}
-          {canRetificar && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setRetifNrRecS2500("");
-                setRetifNrRecS2501("");
-                setRetifCertId("original");
-                setRetifOpen(true);
-              }}
-            >
-              <FileEdit className="h-3.5 w-3.5 mr-1.5" />
-              Retificar
-            </Button>
-          )}
           {tx.status === "error" && (
             <Button
               variant="outline"
@@ -375,6 +366,21 @@ export default function TransmissaoDetail() {
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
               Retransmitir
+            </Button>
+          )}
+          {canRetificar && (
+            <Button
+              size="sm"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+              onClick={() => {
+                setRetifNrRecS2500("");
+                setRetifNrRecS2501("");
+                setRetifCertId("original");
+                setRetifOpen(true);
+              }}
+            >
+              <FileEdit className="h-3.5 w-3.5 mr-1.5" />
+              Retificar
             </Button>
           )}
           <Button variant="ghost" size="sm" asChild>
