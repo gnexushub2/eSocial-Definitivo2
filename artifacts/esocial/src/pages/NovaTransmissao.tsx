@@ -22,6 +22,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIbgeEstados, useIbgeMunicipios } from "@/hooks/useIbgeMunicipios";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const STEPS = ["Identificação", "Localizar Processo", "Escrituração", "Certificado"];
@@ -442,6 +443,10 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
   const { toast } = useToast();
   const basesFileRef = useRef<HTMLInputElement>(null);
 
+  // IBGE — estados e municípios para preenchimento da vara judicial
+  const { estados: ibgeEstados } = useIbgeEstados();
+  const { municipios: ibgeMunicipios25, loading: ibgeMunic25Loading } = useIbgeMunicipios(d25.ufVara);
+
   // ── Import unificado de bases de cálculo ─────────────────────────────────
   function handleBasesImport(file: File) {
     function processData(data: string[][]) {
@@ -609,13 +614,51 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
               <Input value={d25.dtSent} onChange={e => u("dtSent", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
             </Campo>
             <Campo label="UF da Vara" req>
-              <Input value={d25.ufVara} onChange={e => u("ufVara", e.target.value.toUpperCase())} placeholder="Ex: SP" maxLength={2} className="h-9 text-sm" />
+              <Select
+                value={d25.ufVara || "__none__"}
+                onValueChange={(v) => {
+                  const sigla = v === "__none__" ? "" : v;
+                  u("ufVara", sigla);
+                  u("codMunic", ""); // reset município ao trocar UF
+                }}
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue placeholder="Estado..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Selecione o estado...</SelectItem>
+                  {ibgeEstados.map((e) => (
+                    <SelectItem key={e.sigla} value={e.sigla}>
+                      {e.nome} ({e.sigla})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Campo>
-            <Campo label="Código do Município (IBGE)" req>
-              <Input value={d25.codMunic} onChange={e => u("codMunic", e.target.value)} placeholder="Ex: 3550308" maxLength={7} className="h-9 text-sm" />
+            <Campo label="Município da Vara (IBGE)" req>
+              <Select
+                value={d25.codMunic || "__none__"}
+                onValueChange={(v) => u("codMunic", v === "__none__" ? "" : v)}
+                disabled={!d25.ufVara || ibgeMunic25Loading}
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue placeholder={!d25.ufVara ? "Selecione o estado primeiro" : ibgeMunic25Loading ? "Carregando..." : "Selecione o município..."} />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  <SelectItem value="__none__">Selecione o município...</SelectItem>
+                  {ibgeMunicipios25.map((m) => (
+                    <SelectItem key={m.id} value={String(m.id)}>
+                      {m.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {d25.codMunic && (
+                <p className="text-xs text-muted-foreground mt-1">Código IBGE: {d25.codMunic}</p>
+              )}
             </Campo>
             <Campo label="Identificação da Vara" req>
-              <Input value={d25.idVara} onChange={e => u("idVara", e.target.value)} placeholder="Ex: 0001" className="h-9 text-sm" />
+              <Input value={d25.idVara} onChange={e => u("idVara", e.target.value)} placeholder="Ex: 1ª Vara do Trabalho" className="h-9 text-sm" />
             </Campo>
           </>
         )}

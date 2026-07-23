@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useIbgeEstados, useIbgeMunicipios } from "@/hooks/useIbgeMunicipios";
 import { useLocation, Link } from "wouter";
 import Papa from "papaparse";
 import AppLayout from "@/components/layout/AppLayout";
@@ -82,6 +83,8 @@ type FormData = {
   tipoInscricaoResponsavel: string;
   numeroInscricaoResponsavel: string;
   codMunicipio: string;   // Código IBGE do município da vara (7 dígitos)
+  uf: string;             // UF da vara (2 letras)
+  vara: string;           // Identificação da vara
   // Etapa 2
   cpfTrabalhador: string;
   nomeTrabalhador: string;
@@ -139,7 +142,7 @@ const empty: FormData = {
   cliente: "", escritorioInformante: "",
   origemProcesso: "", numeroProcesso: "", temObservacoes: "", observacoes: "",
   dataDecisao: "", transitoJulgado: "", responsabilidadeSubsidiaria: "",
-  tipoInscricaoResponsavel: "", numeroInscricaoResponsavel: "", codMunicipio: "",
+  tipoInscricaoResponsavel: "", numeroInscricaoResponsavel: "", codMunicipio: "", uf: "", vara: "",
   cpfTrabalhador: "", nomeTrabalhador: "", dataNascimento: "",
   possuiNisPis: "", nisPis: "",
   reconhecimentoVinculo: "", matriculaExiste: "", matricula: "",
@@ -559,6 +562,10 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
   const [clientes, setClientes] = useState<ClienteAdmin[]>([]);
   const [escritorios, setEscritorios] = useState<Escritorio[]>([]);
 
+  // IBGE — estados e municípios para a vara judicial
+  const { estados } = useIbgeEstados();
+  const { municipios, loading: municipiosLoading } = useIbgeMunicipios(form.uf);
+
   useEffect(() => {
     apiFetch("/api/admin/clientes").then((data) => setClientes(data as ClienteAdmin[]));
   }, []);
@@ -726,9 +733,54 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
               <YesNo value={form.transitoJulgado} onChange={set("transitoJulgado")} />
             </Field>
             {form.origemProcesso === "Processo Judicial Trabalhista" && (
-              <Field label="Código IBGE do município da vara" hint="7 dígitos — ex: 3550308 para São Paulo">
-                <TextInput value={form.codMunicipio} onChange={set("codMunicipio")} placeholder="3550308" />
-              </Field>
+              <>
+                <Field label="UF da vara" hint="Estado onde tramita o processo">
+                  <Select
+                    value={form.uf || "__none__"}
+                    onValueChange={(v) => {
+                      const sigla = v === "__none__" ? "" : v;
+                      set("uf")(sigla);
+                      set("codMunicipio")(""); // reset município ao trocar UF
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione o estado..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Selecione o estado...</SelectItem>
+                      {estados.map((e) => (
+                        <SelectItem key={e.sigla} value={e.sigla}>
+                          {e.nome} ({e.sigla})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field label="Município da vara" hint={form.codMunicipio ? `Código IBGE: ${form.codMunicipio}` : "Selecione o estado primeiro"}>
+                  <Select
+                    value={form.codMunicipio || "__none__"}
+                    onValueChange={(v) => set("codMunicipio")(v === "__none__" ? "" : v)}
+                    disabled={!form.uf || municipiosLoading}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={!form.uf ? "Selecione o estado primeiro" : municipiosLoading ? "Carregando municípios..." : "Selecione o município..."} />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      <SelectItem value="__none__">Selecione o município...</SelectItem>
+                      {municipios.map((m) => (
+                        <SelectItem key={m.id} value={String(m.id)}>
+                          {m.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field label="Identificação da vara" hint="Número ou nome da vara trabalhista">
+                  <TextInput value={form.vara} onChange={set("vara")} placeholder="Ex: 1ª Vara do Trabalho" />
+                </Field>
+              </>
             )}
             <Field label="Existe responsabilidade indireta/subsidiária?" num={6}>
               <YesNo value={form.responsabilidadeSubsidiaria} onChange={set("responsabilidadeSubsidiaria")} />

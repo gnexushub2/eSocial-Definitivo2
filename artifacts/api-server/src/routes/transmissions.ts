@@ -100,6 +100,59 @@ async function doTransmit(transmissionId: number): Promise<void> {
     employees = [buildVirtualEmployee(extraData.processForm)] as unknown as typeof employees;
   }
 
+  // ─── Enrich s2500 from processForm when direct fields are absent ───────────
+  if (extraData.processForm && (tx.eventType === "S2500" || tx.eventType === "S2500_S2501")) {
+    const pf = extraData.processForm;
+    const s = { ...(extraData.s2500 ?? {}) } as Record<string, unknown>;
+    const simNao = (v: string | null | undefined): string => (v === "Sim" ? "S" : "N");
+
+    if (!s.dtNascto && pf.dataNascimento) s.dtNascto = pf.dataNascimento;
+    if (!s.nis && pf.nisPis) s.nis = pf.nisPis;
+    if (!s.matricula && pf.matricula) s.matricula = pf.matricula;
+    if (!s.codMunic && pf.codMunicipio) s.codMunic = pf.codMunicipio;
+    if (!s.ufVara && pf.uf) s.ufVara = pf.uf;
+    if (!s.idVara && pf.vara) s.idVara = pf.vara;
+    if (!s.dtSent && pf.dataSentencaHomologacao) s.dtSent = pf.dataSentencaHomologacao;
+    if (!s.dtSent && pf.dataDecisao) s.dtSent = pf.dataDecisao;
+
+    // Repercussão: extrai código numérico "1 - Decisão com pagamento..." → "1"
+    if (!s.repercussao && pf.repercussaoProcesso) {
+      const m = String(pf.repercussaoProcesso).match(/^(\d+)/);
+      s.repercussao = m ? m[1] : String(pf.repercussaoProcesso);
+    }
+
+    // Indicadores S/N
+    if (!s.indReint) s.indReint = simNao(pf.reintegracao);
+    if (!s.indCateg) s.indCateg = simNao(pf.reconhecimentoCategoria);
+
+    // Período do processo
+    if (!s.iniProc && pf.competenciaInicial) s.iniProc = pf.competenciaInicial;
+    if (!s.fimProc && pf.competenciaFinal) s.fimProc = pf.competenciaFinal;
+
+    // Regime trabalhista / previdenciário
+    if (!s.tpRegTrab && pf.regimeTrabalhista) {
+      const m: Record<string, string> = { CLT: "1", Estatutário: "2", "Legislação especial": "3" };
+      s.tpRegTrab = m[pf.regimeTrabalhista] ?? "1";
+    }
+    if (!s.tpRegPrev && pf.regimePrevidenciario) {
+      const m: Record<string, string> = { RGPS: "1", RPPS: "2" };
+      s.tpRegPrev = m[pf.regimePrevidenciario] ?? "1";
+    }
+
+    // Tipo de contrato
+    if (!s.tpContr && pf.tipoContrato) {
+      const m: Record<string, string> = {
+        "Empregado": "1", "CLT": "1", "Empregado geral": "1",
+        "Avulso portuário": "2", "Avulso não portuário": "3",
+        "Contribuinte individual": "4", "Contrib. Individual": "4",
+        "Doméstico": "5", "Trabalho temporário": "8", "Aprendiz": "9",
+      };
+      s.tpContr = m[pf.tipoContrato] ?? "1";
+    }
+
+    extraData.s2500 = s;
+  }
+
   try {
     let xmlS2500: string | null = null;
     let xmlS2501: string | null = null;
