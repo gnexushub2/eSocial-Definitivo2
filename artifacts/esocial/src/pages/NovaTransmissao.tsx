@@ -783,10 +783,10 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
             <SelectItem value="3">3 — Dispensado do cumprimento</SelectItem>
           </Sel>
         </Campo>
-        <Campo label="Reconhecimento do Vínculo" req>
+        <Campo label="Reconhecimento de vínculo novo (não registrado no eSocial)?" req>
           <Sel value={d25.reconhVinculo} onChange={v => u("reconhVinculo", v)}>
-            <SelectItem value="S">S — Sim</SelectItem>
-            <SelectItem value="N">N — Não</SelectItem>
+            <SelectItem value="S">S — Sim (vínculo não estava no eSocial — infoCompl obrigatório)</SelectItem>
+            <SelectItem value="N">N — Não (vínculo já registrado no eSocial / matrícula existe)</SelectItem>
           </Sel>
         </Campo>
         <Campo label="Trabalhador foi reintegrado?">
@@ -810,7 +810,8 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         <Campo label="Código da Categoria">
           <Input value={d25.codCateg} onChange={e => u("codCateg", e.target.value)} placeholder="Ex: 101" className="h-9 text-sm" />
         </Campo>
-        {d25.tpContr !== "6" && (
+        {/* infoCompl — só emitido quando reconhVinculo=S (indContr=N: vínculo novo, não registrado no eSocial) */}
+        {d25.tpContr !== "6" && d25.reconhVinculo === "S" && (
           <>
             <Campo label="Tipo de Regime Trabalhista" req>
               <Sel value={d25.tpRegTrab} onChange={v => u("tpRegTrab", v)}>
@@ -826,11 +827,11 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
                 <SelectItem value="3">3 — Regime Próprio de Previdência Social</SelectItem>
               </Sel>
             </Campo>
-            {/* remuneracao — OBRIGATÓRIO quando tpRegTrab=1 (CLT), XSD CONDICAO_GRUPO=O */}
+            {/* remuneracao — obrigatório para CLT (tpRegTrab=1) quando indContr=N */}
             {d25.tpRegTrab === "1" && (
               <>
                 <Campo label="Salário base — vrSalFx" req>
-                  <Input value={d25.vrSalFx} onChange={e => u("vrSalFx", e.target.value)} placeholder="Ex: 1500.00 — Obrigatório para CLT (tpRegTrab=1)" className="h-9 text-sm" type="number" step="0.01" min="0" />
+                  <Input value={d25.vrSalFx} onChange={e => u("vrSalFx", e.target.value)} placeholder="Ex: 1500.00 — Obrigatório para CLT com vínculo novo" className="h-9 text-sm" type="number" step="0.01" min="0" />
                 </Campo>
                 <Campo label="Unidade do salário — undSalFixo" req>
                   <Sel value={d25.undSalFixo} onChange={v => u("undSalFixo", v)}>

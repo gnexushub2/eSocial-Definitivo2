@@ -389,9 +389,10 @@ export function generateS2500Xml(
       }
     }
 
-    // infoCompl — obrigatório quando indContr=N (reconhecimento de vínculo)
-    // remuneracao: obrigatório quando tpContr≠6 E tpRegTrab=1 (CLT)
-    const remuneracaoXml = (!isTSVE && tpRegTrab === "1" && vrSalFx != null && dtRemun)
+    // infoCompl — obrigatório SOMENTE quando indContr=N (vínculo novo, não registrado no eSocial)
+    // Quando indContr=S o trabalhador já tem matrícula e dados no RET → infoCompl não é emitido.
+    // remuneracao: obrigatório quando indContr=N E tpContr≠6 E tpRegTrab=1 (CLT)
+    const remuneracaoXml = (!isTSVE && indContr === "N" && tpRegTrab === "1" && vrSalFx != null && dtRemun)
       ? `
                 <remuneracao>
                   <dtRemun>${dtRemun}</dtRemun>
@@ -401,7 +402,8 @@ export function generateS2500Xml(
       : "";
 
     let infoComplXml = "";
-    if (!isTSVE) {
+    if (!isTSVE && indContr === "N") {
+      // indContr=N: vínculo novo/não registrado no eSocial — infoCompl obrigatório com infoVinc
       const infoDesligXml = dtDeslig
         ? `
                 <infoDeslig>
@@ -417,8 +419,8 @@ export function generateS2500Xml(
                   <dtAdm>${dtAdm || "2000-01-01"}</dtAdm>${infoDesligXml}
                 </infoVinc>
               </infoCompl>`;
-    } else if (dtDeslig) {
-      // TSVE — infoTerm no lugar de infoVinc
+    } else if (isTSVE && dtDeslig) {
+      // TSVE — infoTerm no lugar de infoVinc (independente de indContr)
       infoComplXml = `
               <infoCompl>
                 <infoTerm>
@@ -426,6 +428,7 @@ export function generateS2500Xml(
                 </infoTerm>
               </infoCompl>`;
     }
+    // indContr=S (vínculo já registrado, matrícula existe): infoCompl não é emitido
 
     // ideEstab/infoVlr com idePeriodo unificado
     const indReperc5 = parseInt(indReperc, 10);
