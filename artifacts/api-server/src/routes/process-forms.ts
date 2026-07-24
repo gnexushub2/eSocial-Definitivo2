@@ -242,6 +242,8 @@ router.post("/process-forms/import", async (req, res): Promise<void> => {
         baseCP: string; baseCPDecimoTerceiro: string;
         preencherFGTS: boolean; baseFGTS: string;
         baseFGTSSefip: string; baseFGTSAnterior: string;
+        preencherFGTSDec?: boolean; baseFGTSDec?: string;
+        baseFGTSDecSefip?: string; baseFGTSDecAnterior?: string;
       }> = {};
 
       let competenciaInicial = first.competencia_inicial ?? "";

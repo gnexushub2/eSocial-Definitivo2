@@ -129,6 +129,9 @@ type FormData = {
   eventoSeraEnviado: string;
   tipoEvento: string;
   numeroReciboAnterior: string;
+  // CCP/NINTER — campos para quando origemProcesso=2
+  dataConciliacao: string;      // data da celebração CCP/NINTER (dtCCP)
+  ambitoConciliacao: string;    // tipo CCP: "Empresa"|"Sindicato"|"NINTER" (tpCCP)
   // Categoria e campos legados
   categoriaEvento: string;
   baseDecimoTerceiro: string;
@@ -157,6 +160,7 @@ const empty: FormData = {
   existeSucessao: "", existeGrupoEconomico: "", existeResponsabilidadeSolidaria: "",
   multiplosTrabalhadores: "", multiplosPeriodos: "", multiplasCompetencias: "",
   eventoSeraEnviado: "", tipoEvento: "", numeroReciboAnterior: "",
+  dataConciliacao: "", ambitoConciliacao: "",
   categoriaEvento: "", baseDecimoTerceiro: "", vrDecimoTerceiro: "",
   irTipo: "", irBase: "", irImpDevido: "",
 };
@@ -711,13 +715,9 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
             <Field label="Origem do processo" num={1}>
               <Sel value={form.origemProcesso} onChange={set("origemProcesso")}
                 options={[
-                  "1 — Reclamatória trabalhista",
-                  "2 — Acordo PERT",
-                  "3 — Acordo extrajudicial / CCP / NINTER",
-                  "4 — Termo de Ajuste de Conduta (TAC)",
-                  "5 — Ação rescisória",
-                  "6 — Acordo homologado em juízo",
-                  "7 — Conciliação judicial",
+                  "1 — Processo judicial trabalhista",
+                  "2 — Demanda submetida à CCP ou ao NINTER",
+                  "3 — Processo da Justiça Comum",
                 ]} />
             </Field>
             <Field label="Número do processo trabalhista" num={2}>
@@ -740,7 +740,24 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
             <Field label="O trânsito em julgado ocorreu?" num={5}>
               <YesNo value={form.transitoJulgado} onChange={set("transitoJulgado")} />
             </Field>
-            {(["Processo Judicial Trabalhista", "1 — Reclamatória trabalhista", "5 — Ação rescisória", "6 — Acordo homologado em juízo", "7 — Conciliação judicial"].includes(form.origemProcesso)) && (
+            {/* CCP/NINTER — campos obrigatórios quando origem=2 */}
+            {(form.origemProcesso === "2 — Demanda submetida à CCP ou ao NINTER" || form.origemProcesso === "2") && (
+              <>
+                <Field label="Data da celebração do acordo (CCP/NINTER)" hint="Formato eSocial: AAAA-MM-DD">
+                  <TextInput type="date" value={form.dataConciliacao} onChange={set("dataConciliacao")} />
+                </Field>
+                <Field label="Tipo de CCP / NINTER">
+                  <Sel value={form.ambitoConciliacao} onChange={set("ambitoConciliacao")}
+                    options={[
+                      "Empresa",
+                      "Sindicato",
+                      "NINTER",
+                    ]} />
+                </Field>
+              </>
+            )}
+            {/* Dados da Vara — campos obrigatórios quando origem=1 ou origem=3 */}
+            {(form.origemProcesso === "1 — Processo judicial trabalhista" || form.origemProcesso === "3 — Processo da Justiça Comum" || form.origemProcesso === "1" || form.origemProcesso === "3" || form.origemProcesso === "Processo Judicial Trabalhista") && (
               <>
                 <Field label="UF da vara" hint="Estado onde tramita o processo">
                   <Select
@@ -876,22 +893,19 @@ export default function Formulario({ lockedCliente, onBack }: { lockedCliente?: 
               </>
             )}
 
-            <Field label="Tipo de contrato" num={14}>
+            <Field label="Situação do contrato no eSocial (tpContr)" num={14}
+              hint="Informe como o vínculo está ou será tratado no S-2500">
               <Sel value={form.tipoContrato} onChange={set("tipoContrato")}
                 options={[
-                  "1 — Empregado — Geral (inclusive doméstico e rural)",
-                  "2 — Trabalhador avulso portuário",
-                  "3 — Trabalhador avulso não portuário",
-                  "4 — Contrib. Individual — Diretor sem FGTS",
-                  "5 — Contrib. Individual — Diretor com FGTS",
-                  "6 — Contrib. Individual — Transportador rodoviário",
-                  "7 — Trabalhador com vínculo formalizado em período anterior ao eSocial",
-                  "8 — Trabalhador temporário",
-                  "9 — Aprendiz",
-                  "10 — Trabalhador Rural — Empregado",
-                  "11 — Trabalhador Rural — Imóvel Rural (Safrista)",
-                  "12 — Doméstico",
-                  "13 — Intermitente",
+                  "1 — Vínculo registrado no eSocial (sem alteração de datas)",
+                  "2 — Vínculo registrado no eSocial (com alteração de data de admissão)",
+                  "3 — Vínculo registrado no eSocial (com inclusão/alteração de data de desligamento)",
+                  "4 — Vínculo registrado no eSocial (com alteração de admissão e desligamento)",
+                  "5 — Reconhecimento de vínculo empregatício (não registrado no eSocial)",
+                  "6 — Sem vínculo empregatício — TSVE (contribuinte individual, diretor, etc.)",
+                  "7 — Vínculo formalizado em período anterior ao eSocial",
+                  "8 — Responsabilidade indireta",
+                  "9 — Unicidade contratual",
                 ]} />
             </Field>
             <Field label="Data de admissão reconhecida" num={15} hint="Formato eSocial: AAAA-MM-DD">

@@ -136,11 +136,15 @@ interface D25 {
   obsProc: string;
   // infoProcJud (obrigatório para origem 1 ou 3)
   dtSent: string; ufVara: string; codMunic: string; idVara: string;
+  // infoCCP (obrigatório para origem 2 — CCP/NINTER)
+  dtCCP: string; tpCCP: string; cnpjCCP: string;
   cpfTrab: string; nmTrab: string; dtNascto: string; nis: string;
   // infoContr
   matricula: string; tpContr: string; dtAdm: string; dtDeslig: string;
   mtvDeslig: string; indAvPrev: string; reconhVinculo: string;
   reintegrado: string; reconhCateg: string; reconhNatAtiv: string; reconhMtvDeslig: string;
+  // infoCompl/remuneracao (obrigatório quando tpContr≠6 e tpRegTrab=1)
+  vrSalFx: string; undSalFixo: string;
   // infoCompl/infoVinc
   tpRegTrab: string; tpRegPrev: string; codCateg: string;
   // ideEstab/infoVlr (era infoCons)
@@ -169,10 +173,12 @@ const D25_DEF: D25 = {
   indRetif: "1", nrRec: "", procEmi: "1", verProc: "S-010-LO3-PR-1.0",
   tpInsc: "1", nrInsc: "", nrProc: "", origem: "1", obsProc: "",
   dtSent: "", ufVara: "", codMunic: "", idVara: "",
+  dtCCP: "", tpCCP: "1", cnpjCCP: "",
   cpfTrab: "", nmTrab: "", dtNascto: "", nis: "",
   matricula: "", tpContr: "1", dtAdm: "", dtDeslig: "",
   mtvDeslig: "02", indAvPrev: "1", reconhVinculo: "N",
   reintegrado: "N", reconhCateg: "N", reconhNatAtiv: "N", reconhMtvDeslig: "N",
+  vrSalFx: "", undSalFixo: "5",
   tpRegTrab: "1", tpRegPrev: "1", codCateg: "",
   iniProc: "", fimProc: "", repercussao: "3", indIndenSD: false, indIndenAbono: false,
   bcBases: [],
@@ -198,16 +204,18 @@ function _code(v: string): string | null {
 function mapTpContr(v?: string | null): string {
   if (!v) return "1";
   const c = _code(v);
-  if (c) return c;
-  // Legacy form values (before eSocial-aligned labels)
+  // Aceita somente códigos 1-9 (situação do contrato S-2500)
+  if (c && /^[1-9]$/.test(c)) return c;
+  // Legado: rótulos textuais antigos → mapeamento para código de situação
   const legacy: Record<string, string> = {
-    "Prazo indeterminado": "1",
-    "Prazo determinado": "1",
-    "Trabalho temporário": "8",
-    "Avulso": "3",
-    "Doméstico": "12",
-    "Aprendiz": "9",
-    "Intermitente": "13",
+    // Empregados → situação 1 (vínculo no eSocial, sem alteração, padrão)
+    "Prazo indeterminado": "1", "Prazo determinado": "1",
+    "Trabalho temporário": "1", "Avulso": "1", "Avulso portuário": "1",
+    "Avulso não portuário": "1", "Doméstico": "1", "Aprendiz": "1",
+    "Intermitente": "1", "Rural": "1",
+    // Contribuinte individual / Diretor → situação 6 (TSVE)
+    "Contribuinte individual": "6", "Contrib. Individual": "6",
+    "Diretor": "6",
   };
   return legacy[v] ?? "1";
 }
@@ -235,12 +243,13 @@ function mapAvPrev(v?: string | null): string {
 function mapOrigem(v?: string | null): string {
   if (!v) return "1";
   const c = _code(v);
-  if (c && /^[1-7]$/.test(c)) return c;
-  // Legacy form values
-  if (v.includes("CCP") || v.includes("NINTER") || v.includes("Extrajudicial") || v.includes("extrajudicial")) return "3";
-  if (v.includes("TAC")) return "4";
-  if (v.includes("PERT")) return "2";
-  if (/rescis/i.test(v)) return "5";
+  // Aceita somente códigos 1-3 (TS_origem do XSD)
+  if (c && /^[1-3]$/.test(c)) return c;
+  // Legado: CCP e NINTER → 2
+  if (v.includes("CCP") || v.includes("NINTER")) return "2";
+  // Legado: Justiça Comum / Cível → 3
+  if (/Comum|comum|Civil|civil/i.test(v)) return "3";
+  // Qualquer outro texto (incluindo antigos 4-7) → judicial trabalhista (1)
   return "1";
 }
 function mapTpRegTrab(v?: string | null): string {
@@ -619,18 +628,33 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         </Campo>
         <Campo label="Origem" req>
           <Sel value={d25.origem} onChange={v => u("origem", v)}>
-            <SelectItem value="1">1 — Reclamatória trabalhista</SelectItem>
-            <SelectItem value="2">2 — Acordo PERT</SelectItem>
-            <SelectItem value="3">3 — Acordo extrajudicial / CCP / NINTER</SelectItem>
-            <SelectItem value="4">4 — Termo de Ajuste de Conduta (TAC)</SelectItem>
-            <SelectItem value="5">5 — Ação rescisória</SelectItem>
-            <SelectItem value="6">6 — Acordo homologado em juízo</SelectItem>
-            <SelectItem value="7">7 — Conciliação judicial</SelectItem>
+            <SelectItem value="1">1 — Processo judicial trabalhista</SelectItem>
+            <SelectItem value="2">2 — Demanda submetida à CCP ou ao NINTER</SelectItem>
+            <SelectItem value="3">3 — Processo da Justiça Comum</SelectItem>
           </Sel>
         </Campo>
         <Campo label="Observação" full>
           <Input value={d25.obsProc} onChange={e => u("obsProc", e.target.value)} placeholder="Observação referente ao processo (opcional)" className="h-9 text-sm" />
         </Campo>
+        {/* infoCCP — obrigatório quando origem = 2 (CCP ou NINTER) */}
+        {d25.origem === "2" && (
+          <>
+            <Campo label="Data do acordo CCP/NINTER (dtCCP)" req>
+              <Input value={d25.dtCCP} onChange={e => u("dtCCP", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+            </Campo>
+            <Campo label="Tipo de CCP / NINTER (tpCCP)" req>
+              <Sel value={d25.tpCCP} onChange={v => u("tpCCP", v)}>
+                <SelectItem value="1">1 — CCP da empresa</SelectItem>
+                <SelectItem value="2">2 — CCP do sindicato</SelectItem>
+                <SelectItem value="3">3 — NINTER</SelectItem>
+              </Sel>
+            </Campo>
+            <Campo label="CNPJ do sindicato / NINTER (cnpjCCP)" full>
+              <Input value={d25.cnpjCCP} onChange={e => u("cnpjCCP", e.target.value)} placeholder="00.000.000/0000-00 — Obrigatório quando tpCCP=2 ou 3" className="h-9 text-sm" />
+            </Campo>
+          </>
+        )}
+        {/* infoProcJud — obrigatório quando origem = 1 ou 3 */}
         {(d25.origem === "1" || d25.origem === "3") && (
           <>
             <Campo label="Data da Sentença/Homologação" req>
@@ -715,21 +739,17 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         <Campo label="Matrícula">
           <Input value={d25.matricula} onChange={e => u("matricula", e.target.value)} placeholder="Opcional" className="h-9 text-sm" />
         </Campo>
-        <Campo label="Tipo de Contrato" req>
+        <Campo label="Tipo de Contrato — Situação no eSocial (tpContr)" req>
           <Sel value={d25.tpContr} onChange={v => u("tpContr", v)}>
-            <SelectItem value="1">1 — Empregado — Geral (inclusive doméstico e rural)</SelectItem>
-            <SelectItem value="2">2 — Trabalhador avulso portuário</SelectItem>
-            <SelectItem value="3">3 — Trabalhador avulso não portuário</SelectItem>
-            <SelectItem value="4">4 — Contrib. Individual — Diretor sem FGTS</SelectItem>
-            <SelectItem value="5">5 — Contrib. Individual — Diretor com FGTS</SelectItem>
-            <SelectItem value="6">6 — Contrib. Individual — Transportador rodoviário</SelectItem>
-            <SelectItem value="7">7 — Trabalhador com vínculo formalizado em período anterior ao eSocial</SelectItem>
-            <SelectItem value="8">8 — Trabalhador temporário</SelectItem>
-            <SelectItem value="9">9 — Aprendiz</SelectItem>
-            <SelectItem value="10">10 — Trabalhador Rural — Empregado</SelectItem>
-            <SelectItem value="11">11 — Trabalhador Rural — Imóvel Rural (Safrista)</SelectItem>
-            <SelectItem value="12">12 — Doméstico</SelectItem>
-            <SelectItem value="13">13 — Intermitente</SelectItem>
+            <SelectItem value="1">1 — Vínculo registrado no eSocial (sem alteração de datas)</SelectItem>
+            <SelectItem value="2">2 — Vínculo registrado no eSocial (com alteração de data de admissão)</SelectItem>
+            <SelectItem value="3">3 — Vínculo registrado no eSocial (com inclusão/alteração de data de desligamento)</SelectItem>
+            <SelectItem value="4">4 — Vínculo registrado no eSocial (com alteração de admissão e desligamento)</SelectItem>
+            <SelectItem value="5">5 — Reconhecimento de vínculo empregatício (não registrado no eSocial)</SelectItem>
+            <SelectItem value="6">6 — Sem vínculo empregatício — TSVE (contribuinte individual, diretor, etc.)</SelectItem>
+            <SelectItem value="7">7 — Vínculo formalizado em período anterior ao eSocial</SelectItem>
+            <SelectItem value="8">8 — Responsabilidade indireta</SelectItem>
+            <SelectItem value="9">9 — Unicidade contratual</SelectItem>
           </Sel>
         </Campo>
         <Campo label="Data de Admissão" req>
@@ -806,6 +826,25 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
                 <SelectItem value="3">3 — Regime Próprio de Previdência Social</SelectItem>
               </Sel>
             </Campo>
+            {/* remuneracao — OBRIGATÓRIO quando tpRegTrab=1 (CLT), XSD CONDICAO_GRUPO=O */}
+            {d25.tpRegTrab === "1" && (
+              <>
+                <Campo label="Salário base — vrSalFx" req>
+                  <Input value={d25.vrSalFx} onChange={e => u("vrSalFx", e.target.value)} placeholder="Ex: 1500.00 — Obrigatório para CLT (tpRegTrab=1)" className="h-9 text-sm" type="number" step="0.01" min="0" />
+                </Campo>
+                <Campo label="Unidade do salário — undSalFixo" req>
+                  <Sel value={d25.undSalFixo} onChange={v => u("undSalFixo", v)}>
+                    <SelectItem value="1">1 — Por hora</SelectItem>
+                    <SelectItem value="2">2 — Por dia</SelectItem>
+                    <SelectItem value="3">3 — Por semana</SelectItem>
+                    <SelectItem value="4">4 — Por quinzena</SelectItem>
+                    <SelectItem value="5">5 — Por mês (padrão)</SelectItem>
+                    <SelectItem value="6">6 — Por tarefa</SelectItem>
+                    <SelectItem value="7">7 — Variável</SelectItem>
+                  </Sel>
+                </Campo>
+              </>
+            )}
           </>
         )}
         <Campo label="Reconhec. de motivo de desligamento diferente?">
@@ -1483,6 +1522,10 @@ export default function NovaTransmissao() {
       ufVara: selectedForm.uf ?? p.ufVara,
       codMunic: selectedForm.codMunicipio ?? p.codMunic,
       idVara: selectedForm.vara ?? p.idVara,
+      // infoCCP (dados CCP/NINTER quando origem=2)
+      dtCCP: selectedForm.dataConciliacao ?? p.dtCCP,
+      // remuneracao base (obrigatório para CLT)
+      vrSalFx: selectedForm.remuneracaoBase ? String(selectedForm.remuneracaoBase) : p.vrSalFx,
       tpRegTrab: mapTpRegTrab(selectedForm.regimeTrabalhista),
       tpRegPrev: mapTpRegPrev(selectedForm.regimePrevidenciario),
       // Bases de cálculo por competência preenchidas no formulário do cliente (Etapa 5)
@@ -1556,6 +1599,13 @@ export default function NovaTransmissao() {
       ufVara: d25.ufVara || undefined,
       codMunic: d25.codMunic || undefined,
       idVara: d25.idVara || undefined,
+      // infoCCP (origem=2)
+      dtCCP: d25.dtCCP || undefined,
+      tpCCP: d25.tpCCP || undefined,
+      cnpjCCP: d25.cnpjCCP || undefined,
+      // remuneracao (obrigatório para CLT)
+      vrSalFx: d25.vrSalFx ? parseFlt(d25.vrSalFx) : undefined,
+      undSalFixo: d25.undSalFixo || undefined,
       tpRegTrab: d25.tpRegTrab || undefined,
       tpRegPrev: d25.tpRegPrev || undefined,
       codCateg: d25.codCateg || undefined,

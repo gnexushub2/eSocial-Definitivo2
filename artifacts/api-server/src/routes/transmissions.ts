@@ -139,15 +139,52 @@ async function doTransmit(transmissionId: number): Promise<void> {
       s.tpRegPrev = m[pf.regimePrevidenciario] ?? "1";
     }
 
-    // Tipo de contrato
+    // Tipo de contrato (tpContr S-2500): situação do vínculo em relação ao eSocial (1-9)
+    // O formulário do cliente agora usa os mesmos 9 códigos do XSD com rótulos descritivos.
     if (!s.tpContr && pf.tipoContrato) {
-      const m: Record<string, string> = {
-        "Empregado": "1", "CLT": "1", "Empregado geral": "1",
-        "Avulso portuário": "2", "Avulso não portuário": "3",
-        "Contribuinte individual": "4", "Contrib. Individual": "4",
-        "Doméstico": "5", "Trabalho temporário": "8", "Aprendiz": "9",
+      // Formato atual: "1 — Vínculo formalizado..." → extrai código 1-9
+      const codeMatch = String(pf.tipoContrato).match(/^([1-9])[\s\-—]/);
+      if (codeMatch) {
+        s.tpContr = codeMatch[1];
+      } else if (/^[1-9]$/.test(String(pf.tipoContrato))) {
+        s.tpContr = String(pf.tipoContrato);
+      } else {
+        // Legado: rótulos textuais antigos → mapeamento para código de situação
+        const legacy: Record<string, string> = {
+          // Empregados com vínculo → situação 1 (sem alteração de datas, default)
+          "Empregado": "1", "CLT": "1", "Empregado geral": "1",
+          "Doméstico": "1", "Trabalho temporário": "1", "Aprendiz": "1",
+          "Avulso portuário": "1", "Avulso não portuário": "1",
+          "Trabalhador intermitente": "1", "Trabalhador rural": "1",
+          // TSVE → situação 6
+          "Contribuinte individual": "6", "Contrib. Individual": "6",
+          "Diretor": "6",
+        };
+        s.tpContr = legacy[pf.tipoContrato] ?? "1";
+      }
+    }
+
+    // Remuneração base — obrigatória quando tpContr≠6 e tpRegTrab=1
+    if (!s.vrSalFx && pf.remuneracaoBase) {
+      const salStr = String(pf.remuneracaoBase).replace(/\./g, "").replace(",", ".");
+      const salVal = parseFloat(salStr);
+      if (!isNaN(salVal) && salVal >= 0) {
+        s.vrSalFx = salVal;
+        if (!s.undSalFixo) s.undSalFixo = "5"; // "5" = por mês (padrão)
+      }
+    }
+    if (!s.dtRemun && pf.dataAdmissao) s.dtRemun = pf.dataAdmissao;
+
+    // CCP/NINTER — campos para infoCCP quando origem=2
+    if (!s.dtCCP && pf.dataConciliacao) s.dtCCP = pf.dataConciliacao;
+    if (!s.tpCCP && pf.ambitoConciliacao) {
+      // ambitoConciliacao do formulário → tpCCP eSocial (melhor esforço)
+      const tpMap: Record<string, string> = {
+        "Empresa": "1", "empresa": "1",
+        "Sindicato": "2", "sindicato": "2",
+        "NINTER": "3", "ninter": "3",
       };
-      s.tpContr = m[pf.tipoContrato] ?? "1";
+      s.tpCCP = tpMap[String(pf.ambitoConciliacao)] ?? "1";
     }
 
     extraData.s2500 = s;

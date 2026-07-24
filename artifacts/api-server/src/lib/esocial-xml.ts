@@ -25,7 +25,7 @@ export interface S2500Competencia {
 export interface S2500Data {
   // ── infoProcesso ──────────────────────────────────────────────────────────
   nrProc?: string;            // nrProcTrab
-  origem?: string;            // "1"-"7" direct code OR legacy text
+  origem?: string;            // "1"/"2"/"3" direct code OR legacy text
   origemCode?: string;        // explicit direct code (alias)
   obsProc?: string;           // obsProcTrab
 
@@ -34,6 +34,11 @@ export interface S2500Data {
   ufVara?: string;            // UF da vara (2 chars)
   codMunic?: string;          // código município IBGE (7 digits)
   idVara?: string;            // identificação/número da vara
+
+  // Dados CCP/NINTER (infoCCP) — obrigatório para origem 2
+  dtCCP?: string;             // data da celebração do acordo CCP/NINTER (YYYY-MM-DD)
+  tpCCP?: string;             // tipo: "1"=CCP empresa, "2"=CCP sindicato, "3"=NINTER
+  cnpjCCP?: string;           // CNPJ do sindicato (obrigatório se tpCCP=2 ou 3)
 
   // ── ideTrab ───────────────────────────────────────────────────────────────
   cpfTrab?: string;
@@ -58,13 +63,18 @@ export interface S2500Data {
   matricula?: string;
   codCateg?: string;          // código categoria (ex: "101")
 
+  // ── infoCompl/remuneracao (obrigatório quando tpContr≠6 e tpRegTrab=1) ──────
+  vrSalFx?: number;           // salário base (parte fixa)
+  undSalFixo?: string;        // unidade: "1"=hora "2"=dia "3"=semana "4"=quinzena "5"=mês "6"=tarefa "7"=variável
+  dtRemun?: string;           // data de vigência da remuneração (YYYY-MM-DD, default=dtAdm)
+
   // ── infoCompl/infoVinc (para tpContr != 6) ───────────────────────────────
   tpRegTrab?: string;         // 1=CLT, 2=Estatutário, 3=Legislação especial
   tpRegPrev?: string;         // 1=RGPS, 2=RPPS, 3=Regime Próprio
   dtAdm?: string;             // data de admissão (legado: dtAdmOrig)
   dtDeslig?: string;
   mtvDeslig?: string;
-  indAvPrev?: string;         // removido do novo schema neste nível
+  indAvPrev?: string;         // mantido para retrocompat. mas não emitido no v_S_01_03_00
 
   // ── ideEstab/infoVlr (era infoCons) ───────────────────────────────────────
   iniProc?: string;           // → compIni (AAAA-MM)
@@ -206,11 +216,16 @@ function fmtVal(n: number): string { return n.toFixed(2); }
 
 function origemCode(origem: string | undefined): string {
   if (!origem) return "1";
-  if (/^[1-7]$/.test(origem)) return origem;
-  if (origem.includes("CCP") || origem.includes("NINTER") || origem.includes("Extrajudicial")) return "3";
-  if (origem.includes("TAC")) return "4";
-  if (origem.includes("PERT")) return "2";
-  if (origem.includes("rescis") || origem.includes("Rescis")) return "5";
+  // Código direto "1", "2" ou "3" (únicos valores válidos no XSD TS_origem)
+  if (/^[1-3]$/.test(origem)) return origem;
+  // Formato "1 — Descrição..." ou "2 — ..." → extrai o código líder
+  const m = origem.match(/^([1-3])[\s\-—]/);
+  if (m) return m[1];
+  // Legado: CCP e NINTER → 2
+  if (origem.includes("CCP") || origem.includes("NINTER")) return "2";
+  // Legado: Justiça Comum / Cível → 3
+  if (/Comum|comum|Civil|civil/i.test(origem)) return "3";
+  // Qualquer outro texto (incluindo valores antigos inválidos 4-7) → judicial trabalhista (1)
   return "1";
 }
 
@@ -328,13 +343,28 @@ export function generateS2500Xml(
     const codMunic  = s2500?.codMunic ?? "";
     const idVara    = s2500?.idVara ?? "";
 
+    // Campos CCP/NINTER (infoCCP) — obrigatórios para origem = 2
+    const dtCCP    = toIsoDate(s2500?.dtCCP ?? "");
+    const tpCCP    = s2500?.tpCCP ?? "";
+    const cnpjCCP  = s2500?.cnpjCCP ? cleanCnpj(s2500.cnpjCCP) : "";
+
+    // Remuneração — obrigatória quando tpContr≠6 E tpRegTrab=1 (CLT)
+    // vrSalFx: usa campo direto, fallback para salario do empregado
+    const vrSalFxRaw = s2500?.vrSalFx != null
+      ? Number(s2500.vrSalFx)
+      : (emp?.salario ? Number(emp.salario) : null);
+    const vrSalFx   = vrSalFxRaw != null && !isNaN(vrSalFxRaw) && vrSalFxRaw >= 0 ? vrSalFxRaw : null;
+    const undSalFixo = s2500?.undSalFixo ?? "5";  // "5" = por mês (padrão)
+    const dtRemun   = toIsoDate(s2500?.dtRemun ?? s2500?.dtAdmOrig ?? s2500?.dtAdm ?? (emp?.dataAdmissao ?? ""));
+
     const retifXml = indRetif === "2" && nrRec
       ? `\n            <nrRec>${nrRec}</nrRec>` : "";
 
-    // infoProcJud — obrigatório quando origem = 1 (judicial) ou 3 (CCP/extrajudicial)
-    const hasJudicial = (origNum === 1 || origNum === 3) && dtSent && ufVara && codMunic && idVara;
-    const dadosComplXml = hasJudicial
-      ? `
+    // dadosCompl: OBRIGATÓRIO no S-2500 — xs:choice entre infoProcJud (orig 1/3) e infoCCP (orig 2)
+    let dadosComplXml = "";
+    if (origNum === 1 || origNum === 3) {
+      if (dtSent && ufVara && codMunic && idVara) {
+        dadosComplXml = `
           <dadosCompl>
             <infoProcJud>
               <dtSent>${dtSent}</dtSent>
@@ -342,10 +372,34 @@ export function generateS2500Xml(
               <codMunic>${codMunic}</codMunic>
               <idVara>${idVara}</idVara>
             </infoProcJud>
-          </dadosCompl>`
+          </dadosCompl>`;
+      }
+    } else if (origNum === 2) {
+      if (dtCCP && tpCCP) {
+        const cnpjCCPXml = cnpjCCP
+          ? `\n              <cnpjCCP>${cnpjCCP}</cnpjCCP>`
+          : "";
+        dadosComplXml = `
+          <dadosCompl>
+            <infoCCP>
+              <dtCCP>${dtCCP}</dtCCP>
+              <tpCCP>${tpCCP}</tpCCP>${cnpjCCPXml}
+            </infoCCP>
+          </dadosCompl>`;
+      }
+    }
+
+    // infoCompl — obrigatório quando indContr=N (reconhecimento de vínculo)
+    // remuneracao: obrigatório quando tpContr≠6 E tpRegTrab=1 (CLT)
+    const remuneracaoXml = (!isTSVE && tpRegTrab === "1" && vrSalFx != null && dtRemun)
+      ? `
+                <remuneracao>
+                  <dtRemun>${dtRemun}</dtRemun>
+                  <vrSalFx>${fmtVal(vrSalFx)}</vrSalFx>
+                  <undSalFixo>${undSalFixo}</undSalFixo>
+                </remuneracao>`
       : "";
 
-    // infoCompl/infoVinc — obrigatório para tpContr != 6 (emprego formal)
     let infoComplXml = "";
     if (!isTSVE) {
       const infoDesligXml = dtDeslig
@@ -356,7 +410,7 @@ export function generateS2500Xml(
                 </infoDeslig>`
         : "";
       infoComplXml = `
-              <infoCompl>
+              <infoCompl>${remuneracaoXml}
                 <infoVinc>
                   <tpRegTrab>${tpRegTrab}</tpRegTrab>
                   <tpRegPrev>${tpRegPrev}</tpRegPrev>

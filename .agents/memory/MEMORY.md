@@ -2,3 +2,4 @@
 - [OpenAPI vs DB schema field drift](openapi-db-field-drift.md) — DB schema (Drizzle) can have fields not exposed in openapi.yaml; always check openapi.yaml as the source of truth for generated types, not the raw DB schema file.
 - [eSocial client form → transmission data flow](esocial-form-to-transmission-datagap.md) — client-collected per-competência data isn't auto-wired into escrituração; new fields need explicit mapping.
 - [api-client-react type rebuild chain](api-client-react-rebuild.md) — adding a field to DB/OpenAPI requires rebuilding lib/api-client-react (tsc --project) before esocial frontend sees the new type.
+- [S-2500 tpContr, origem, remuneracao, infoCCP — XSD corrections](esocial-s2500-tpcontr-origem.md) — tpContr=9 situação codes (not worker categories); origem=3 valid values; remuneracao mandatory for CLT; infoCCP mandatory for origem=2.
