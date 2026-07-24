@@ -143,6 +143,11 @@ export interface Transmission {
   createdAt: string;
   /** @nullable */
   sentAt?: string | null;
+  /**
+   * Nome do usuário que finalizou/enviou a transmissão
+   * @nullable
+   */
+  finalizedBy?: string | null;
 }
 
 export interface InfoIndeniz {
@@ -199,6 +204,11 @@ export interface TransmissionDetail {
   createdAt: string;
   /** @nullable */
   sentAt?: string | null;
+  /**
+   * Nome do usuário que finalizou/enviou a transmissão
+   * @nullable
+   */
+  finalizedBy?: string | null;
   employees: Employee[];
   /** @nullable */
   xmlS2500?: string | null;

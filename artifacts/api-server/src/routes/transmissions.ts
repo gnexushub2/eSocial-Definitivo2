@@ -28,6 +28,7 @@ function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
     formId: t.formId ?? null,
     createdAt: t.createdAt.toISOString(),
     sentAt: t.sentAt ? t.sentAt.toISOString() : null,
+    finalizedBy: t.finalizedBy ?? null,
   };
 }
 
@@ -350,6 +351,9 @@ router.post("/transmissions", async (req, res): Promise<void> => {
     processForm: processForm ?? null,
   });
 
+  // Nome do usuário que está criando/finalizando a transmissão (via sessão)
+  const finalizedBy: string | null = (req.session as Record<string, unknown>)?.name as string ?? null;
+
   const [tx] = await db
     .insert(transmissionsTable)
     .values({
@@ -361,6 +365,7 @@ router.post("/transmissions", async (req, res): Promise<void> => {
       certificateId: certificateId ?? null,
       formId: formId ?? null,
       extraData,
+      finalizedBy,
     })
     .returning();
 
@@ -596,6 +601,8 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
     retificacaoDe: id,
   });
 
+  const retifFinalizedBy: string | null = (req.session as Record<string, unknown>)?.name as string ?? null;
+
   const [newTx] = await db
     .insert(transmissionsTable)
     .values({
@@ -607,6 +614,7 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
       certificateId: body.certificateId ?? original.certificateId ?? null,
       formId: original.formId ?? null,
       extraData: newExtraData,
+      finalizedBy: retifFinalizedBy,
     })
     .returning();
 

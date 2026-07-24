@@ -674,6 +674,9 @@ components:
           type: string
         sentAt:
           type: ["string", "null"]
+        finalizedBy:
+          type: ["string", "null"]
+          description: "Nome do usuário que finalizou/enviou a transmissão"
 
     InfoIndeniz:
       type: object
@@ -764,6 +767,9 @@ components:
           type: string
         sentAt:
           type: ["string", "null"]
+        finalizedBy:
+          type: ["string", "null"]
+          description: "Nome do usuário que finalizou/enviou a transmissão"
         employees:
           type: array
           items:

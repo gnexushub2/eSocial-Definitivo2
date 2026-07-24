@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import StatusBadge from "@/components/StatusBadge";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -17,9 +18,44 @@ import {
   type Transmission,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Send, ArrowRight, Plus, FileEdit, RotateCcw, RefreshCw } from "lucide-react";
+import {
+  Send, ArrowRight, Plus, FileEdit, RotateCcw, RefreshCw,
+  Clock, User, CalendarCheck, Timer,
+} from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+/** Formata a duração entre duas datas ISO em texto legível */
+function formatDuration(startIso: string, endIso: string | null | undefined): string {
+  if (!endIso) return "—";
+  const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
+  if (ms < 0) return "—";
+  const totalMin = Math.round(ms / 60000);
+  if (totalMin < 60) return `${totalMin} min`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h < 24) return m > 0 ? `${h}h ${m}min` : `${h}h`;
+  const d = Math.floor(h / 24);
+  const hr = h % 24;
+  return hr > 0 ? `${d}d ${hr}h` : `${d}d`;
+}
+
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+
+/** Cor de fundo da célula de duração baseada no tempo */
+function durationColor(startIso: string, endIso: string | null | undefined): string {
+  if (!endIso) return "";
+  const h = (new Date(endIso).getTime() - new Date(startIso).getTime()) / 3600000;
+  if (h <= 1) return "text-emerald-600 dark:text-emerald-400";
+  if (h <= 8) return "text-yellow-600 dark:text-yellow-400";
+  return "text-rose-600 dark:text-rose-400";
+}
 
 export default function Transmissoes() {
   const { data: transmissions, isLoading } = useListTransmissions({
@@ -110,6 +146,15 @@ export default function Transmissoes() {
 
   const dialogHasS2500 = retifTx?.eventType === "S2500" || retifTx?.eventType === "S2500_S2501";
   const dialogHasS2501 = retifTx?.eventType === "S2501" || retifTx?.eventType === "S2500_S2501";
+
+  const sorted = transmissions ? [...transmissions].reverse() : [];
+
+  // Estatísticas para o cronograma
+  const finalizados = sorted.filter((t) => t.sentAt);
+  const avgMs = finalizados.length
+    ? finalizados.reduce((acc, t) => acc + (new Date(t.sentAt!).getTime() - new Date(t.createdAt).getTime()), 0) / finalizados.length
+    : 0;
+  const avgMin = Math.round(avgMs / 60000);
 
   return (
     <>
@@ -241,105 +286,271 @@ export default function Transmissoes() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-border overflow-hidden">
-            <table className="w-full text-sm" data-testid="table-transmissions">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  {[
-                    "ID", "CNPJ Empregador", "Evento", "Ambiente",
-                    "Status", "Funcionários", "Protocolo", "Data", "",
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {[...transmissions].reverse().map((tx) => {
-                  const canRetificar =
-                    tx.status === "sent" ||
-                    tx.status === "xml_generated" ||
-                    tx.consultaStatus === "processado";
-                  const canRetransmitir = tx.status === "error";
-                  const isRetrying = retryingId === tx.id;
+          <Tabs defaultValue="lista">
+            <TabsList className="mb-4">
+              <TabsTrigger value="lista" data-testid="tab-lista">Lista</TabsTrigger>
+              <TabsTrigger value="cronograma" data-testid="tab-cronograma">
+                <Clock className="h-3.5 w-3.5 mr-1.5" />
+                Cronograma
+              </TabsTrigger>
+            </TabsList>
 
-                  return (
-                    <tr
-                      key={tx.id}
-                      className="hover:bg-muted/20 transition-colors"
-                      data-testid={`row-transmission-${tx.id}`}
-                    >
-                      <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
-                        #{tx.id}
-                      </td>
-                      <td className="px-6 py-3 font-mono text-xs">{tx.cnpjEmpregador}</td>
-                      <td className="px-6 py-3">
-                        <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded">
-                          {tx.eventType}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3 text-xs capitalize text-muted-foreground">
-                        {tx.ambiente}
-                      </td>
-                      <td className="px-6 py-3">
-                        <StatusBadge status={tx.status} />
-                      </td>
-                      <td className="px-6 py-3 text-muted-foreground text-center">
-                        {tx.employeeCount}
-                      </td>
-                      <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
-                        {tx.protocoloEsocial ?? "—"}
-                      </td>
-                      <td className="px-6 py-3 text-xs text-muted-foreground">
-                        {new Date(tx.createdAt).toLocaleDateString("pt-BR")}
-                      </td>
-                      <td className="px-6 py-3">
-                        <div className="flex items-center gap-1.5 justify-end">
-                          {canRetransmitir && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-xs px-2.5"
-                              onClick={() => handleRetransmitir(tx.id)}
-                              disabled={isRetrying}
-                            >
-                              {isRetrying ? (
-                                <RefreshCw className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <>
-                                  <RotateCcw className="h-3 w-3 mr-1" />
-                                  Retransmitir
-                                </>
-                              )}
-                            </Button>
-                          )}
-                          {canRetificar && (
-                            <Button
-                              size="sm"
-                              className="h-7 text-xs px-2.5 bg-blue-600 hover:bg-blue-700 text-white"
-                              onClick={() => openRetifDialog(tx)}
-                            >
-                              <FileEdit className="h-3 w-3 mr-1" />
-                              Retificar
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>
-                            <Link href={`/transmissoes/${tx.id}`}>
-                              <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </td>
+            {/* ── Aba Lista ──────────────────────────────────────────────────── */}
+            <TabsContent value="lista">
+              <Card className="border-border overflow-hidden">
+                <table className="w-full text-sm" data-testid="table-transmissions">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      {[
+                        "ID", "CNPJ Empregador", "Evento", "Ambiente",
+                        "Status", "Funcionários", "Protocolo", "Data", "",
+                      ].map((h) => (
+                        <th
+                          key={h}
+                          className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider"
+                        >
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Card>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {sorted.map((tx) => {
+                      const canRetificar =
+                        tx.status === "sent" ||
+                        tx.status === "xml_generated" ||
+                        tx.consultaStatus === "processado";
+                      const canRetransmitir = tx.status === "error";
+                      const isRetrying = retryingId === tx.id;
+
+                      return (
+                        <tr
+                          key={tx.id}
+                          className="hover:bg-muted/20 transition-colors"
+                          data-testid={`row-transmission-${tx.id}`}
+                        >
+                          <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                            #{tx.id}
+                          </td>
+                          <td className="px-6 py-3 font-mono text-xs">{tx.cnpjEmpregador}</td>
+                          <td className="px-6 py-3">
+                            <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded">
+                              {tx.eventType}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3 text-xs capitalize text-muted-foreground">
+                            {tx.ambiente}
+                          </td>
+                          <td className="px-6 py-3">
+                            <StatusBadge status={tx.status} />
+                          </td>
+                          <td className="px-6 py-3 text-muted-foreground text-center">
+                            {tx.employeeCount}
+                          </td>
+                          <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                            {tx.protocoloEsocial ?? "—"}
+                          </td>
+                          <td className="px-6 py-3 text-xs text-muted-foreground">
+                            {new Date(tx.createdAt).toLocaleDateString("pt-BR")}
+                          </td>
+                          <td className="px-6 py-3">
+                            <div className="flex items-center gap-1.5 justify-end">
+                              {canRetransmitir && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 text-xs px-2.5"
+                                  onClick={() => handleRetransmitir(tx.id)}
+                                  disabled={isRetrying}
+                                >
+                                  {isRetrying ? (
+                                    <RefreshCw className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <RotateCcw className="h-3 w-3 mr-1" />
+                                      Retransmitir
+                                    </>
+                                  )}
+                                </Button>
+                              )}
+                              {canRetificar && (
+                                <Button
+                                  size="sm"
+                                  className="h-7 text-xs px-2.5 bg-blue-600 hover:bg-blue-700 text-white"
+                                  onClick={() => openRetifDialog(tx)}
+                                >
+                                  <FileEdit className="h-3 w-3 mr-1" />
+                                  Retificar
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>
+                                <Link href={`/transmissoes/${tx.id}`}>
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+            </TabsContent>
+
+            {/* ── Aba Cronograma ─────────────────────────────────────────────── */}
+            <TabsContent value="cronograma">
+              {/* Cards de resumo */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                <Card>
+                  <CardContent className="py-4 px-5">
+                    <p className="text-xs text-muted-foreground mb-1">Total de casos</p>
+                    <p className="text-2xl font-semibold" data-testid="crono-total">{sorted.length}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="py-4 px-5">
+                    <p className="text-xs text-muted-foreground mb-1">Finalizados</p>
+                    <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400" data-testid="crono-finalizados">
+                      {finalizados.length}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="py-4 px-5">
+                    <p className="text-xs text-muted-foreground mb-1">Em andamento</p>
+                    <p className="text-2xl font-semibold text-yellow-600 dark:text-yellow-400" data-testid="crono-andamento">
+                      {sorted.filter((t) => !t.sentAt && t.status !== "error").length}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="py-4 px-5">
+                    <p className="text-xs text-muted-foreground mb-1">Tempo médio</p>
+                    <p className="text-2xl font-semibold" data-testid="crono-media">
+                      {finalizados.length === 0
+                        ? "—"
+                        : avgMin < 60
+                        ? `${avgMin}min`
+                        : `${Math.round(avgMin / 60)}h`}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card className="border-border overflow-hidden">
+                <table className="w-full text-sm" data-testid="table-cronograma">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">ID</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarCheck className="h-3.5 w-3.5" />
+                          Início da Escrituração
+                        </div>
+                      </th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <div className="flex items-center gap-1.5">
+                          <Send className="h-3.5 w-3.5" />
+                          Finalização / Envio
+                        </div>
+                      </th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <div className="flex items-center gap-1.5">
+                          <Timer className="h-3.5 w-3.5" />
+                          Duração
+                        </div>
+                      </th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <div className="flex items-center gap-1.5">
+                          <User className="h-3.5 w-3.5" />
+                          Usuário
+                        </div>
+                      </th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Evento</th>
+                      <th className="px-5 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</th>
+                      <th className="px-5 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {sorted.map((tx) => {
+                      const dur = formatDuration(tx.createdAt, tx.sentAt);
+                      const durColor = durationColor(tx.createdAt, tx.sentAt);
+                      return (
+                        <tr
+                          key={tx.id}
+                          className="hover:bg-muted/20 transition-colors"
+                          data-testid={`crono-row-${tx.id}`}
+                        >
+                          <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
+                            #{tx.id}
+                          </td>
+                          <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                            {fmtDate(tx.createdAt)}
+                          </td>
+                          <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                            {tx.sentAt ? (
+                              <span className="text-foreground">{fmtDate(tx.sentAt)}</span>
+                            ) : (
+                              <span className="italic text-muted-foreground/60">Pendente</span>
+                            )}
+                          </td>
+                          <td className={`px-5 py-3 text-xs font-semibold whitespace-nowrap ${durColor}`}
+                            data-testid={`crono-dur-${tx.id}`}>
+                            {dur}
+                          </td>
+                          <td className="px-5 py-3 text-xs">
+                            {tx.finalizedBy ? (
+                              <span className="flex items-center gap-1.5">
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-primary text-[10px] font-bold uppercase shrink-0">
+                                  {tx.finalizedBy.charAt(0)}
+                                </span>
+                                <span data-testid={`crono-user-${tx.id}`}>{tx.finalizedBy}</span>
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3">
+                            <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded">
+                              {tx.eventType}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusBadge status={tx.status} />
+                          </td>
+                          <td className="px-5 py-3">
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>
+                              <Link href={`/transmissoes/${tx.id}`}>
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+
+              {/* Legenda de cores */}
+              <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
+                <span className="font-medium">Duração:</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Até 1h
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-yellow-500" />
+                  1h – 8h
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  Mais de 8h
+                </span>
+              </div>
+            </TabsContent>
+          </Tabs>
         )}
       </AppLayout>
     </>

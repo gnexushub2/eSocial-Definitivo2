@@ -24,6 +24,7 @@ export const transmissionsTable = pgTable("transmissions", {
   formId: integer("form_id"),
   sentAt: timestamp("sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finalizedBy: text("finalized_by"), // nome do usuário que finalizou a transmissão
 });
 
 export const insertTransmissionSchema = createInsertSchema(transmissionsTable).omit({ id: true, createdAt: true });

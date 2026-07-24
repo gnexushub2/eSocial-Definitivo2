@@ -692,6 +692,10 @@ export const ListTransmissionsResponseItem = zod.object({
   consultaAt: zod.string().nullish(),
   createdAt: zod.string(),
   sentAt: zod.string().nullish(),
+  finalizedBy: zod
+    .string()
+    .nullish()
+    .describe("Nome do usuário que finalizou\/enviou a transmissão"),
 });
 export const ListTransmissionsResponse = zod.array(
   ListTransmissionsResponseItem,
@@ -764,6 +768,10 @@ export const GetTransmissionResponse = zod.object({
   consultaResponse: zod.string().nullish(),
   createdAt: zod.string(),
   sentAt: zod.string().nullish(),
+  finalizedBy: zod
+    .string()
+    .nullish()
+    .describe("Nome do usuário que finalizou\/enviou a transmissão"),
   employees: zod.array(
     zod.object({
       id: zod.number(),
@@ -828,6 +836,10 @@ export const RetryTransmissionResponse = zod.object({
   consultaAt: zod.string().nullish(),
   createdAt: zod.string(),
   sentAt: zod.string().nullish(),
+  finalizedBy: zod
+    .string()
+    .nullish()
+    .describe("Nome do usuário que finalizou\/enviou a transmissão"),
 });
 
 /**
@@ -880,6 +892,10 @@ export const GetRecentTransmissionsResponseItem = zod.object({
   consultaAt: zod.string().nullish(),
   createdAt: zod.string(),
   sentAt: zod.string().nullish(),
+  finalizedBy: zod
+    .string()
+    .nullish()
+    .describe("Nome do usuário que finalizou\/enviou a transmissão"),
 });
 export const GetRecentTransmissionsResponse = zod.array(
   GetRecentTransmissionsResponseItem,

@@ -30,4 +30,9 @@ export interface Transmission {
   createdAt: string;
   /** @nullable */
   sentAt?: string | null;
+  /**
+   * Nome do usuário que finalizou/enviou a transmissão
+   * @nullable
+   */
+  finalizedBy?: string | null;
 }
