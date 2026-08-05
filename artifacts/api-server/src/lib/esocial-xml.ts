@@ -151,18 +151,16 @@ export interface S2501Data {
 // ─── helpers ───────────────────────────────────────────────────────────────
 function cleanCpf(cpf: string): string  { return cpf.replace(/\D/g, ""); }
 function cleanCnpj(cnpj: string): string { return cnpj.replace(/\D/g, ""); }
+function cleanIdentifier(value: string): string { return value.replace(/\D/g, ""); }
 
 /**
- * Gera o Id do evento no formato exigido pelo eSocial:
- * "ID" + tpInsc(1) + nrInsc_padded_14(14) + AAAAMMDD(8) + HHmmSS(6) + nnnnn(5) = 36 chars
- *
- * Para CNPJ raiz (8 dígitos): preenche com zeros à direita até 14.
- * Para CNPJ completo (14 dígitos): usa diretamente.
- * Para CPF (11 dígitos): preenche com zeros à direita até 14.
+ * Gera o Id do evento no formato exigido pelo eSocial.
+ * O identificador usado no Id tem 14 posições; nrInsc, por outro lado,
+ * permanece completo no XML e nunca é truncado ou completado silenciosamente.
  */
 function generateEventId(nrInsc: string, tpInsc: string, idx: number): string {
   const clean = nrInsc.replace(/\D/g, "");
-  const padded = clean.padEnd(14, "0").slice(0, 14);
+  const padded = clean.padStart(14, "0").slice(-14);
   const now = new Date();
   const date = now.toISOString().slice(0, 10).replace(/-/g, "");
   const time = now.toISOString().slice(11, 19).replace(/:/g, "").slice(0, 6);
@@ -275,9 +273,7 @@ export function generateS2500Xml(
   s2500?: S2500Data,
   cpfTransmissor?: string,
 ): string {
-  const cnpj      = cleanCnpj(transmission.cnpjEmpregador);
-  // CNPJ raiz (8 dígitos) — usado em ideEmpregador; ideEstab usa CNPJ completo
-  const cnpjRaiz  = cnpj.slice(0, 8);
+  const nrInscEmpregador = cleanIdentifier(transmission.cnpjEmpregador);
   const tpAmb     = (s2500?.tpAmb ?? transmission.ambiente) === "producao" ? "1" : "2";
   const indRetif  = (s2500?.indRetif === "Retificação" || s2500?.indRetif === "2") ? "2" : "1";
   const nrRec     = s2500?.nrRec ?? "";
@@ -289,7 +285,7 @@ export function generateS2500Xml(
   const origNum    = parseInt(origem, 10);
   // Transmissor: procurador (CPF, tpInsc=2) ou empregador (CNPJ, tpInsc=tpInscEmp)
   const transmissorTpInsc = cpfTransmissor ? "2" : tpInscEmp;
-  const transmissorNrInsc = cpfTransmissor ? cleanCpf(cpfTransmissor) : cnpjRaiz;
+  const transmissorNrInsc = cpfTransmissor ? cleanCpf(cpfTransmissor) : nrInscEmpregador;
 
   // ── Bases de cálculo: merge FGTS + CP por período ──────────────────────────
   const bcFGTSRows: S2500BcFgts[] = s2500?.infoBCFGTS?.length
@@ -315,7 +311,7 @@ export function generateS2500Xml(
 
   const eventosXml = workerList.map((emp, idx) => {
     // ID do evento no formato eSocial: ID + tpInsc + nrInsc_padded14 + data + hora + seq
-    const nrEvt = generateEventId(cnpjRaiz, tpInscEmp, idx);
+    const nrEvt = generateEventId(nrInscEmpregador, tpInscEmp, idx);
 
     const cpfTrab  = s2500?.cpfTrab  ? cleanCpf(s2500.cpfTrab)  : (emp ? cleanCpf(emp.cpf) : "");
     const nmTrab   = s2500?.nmTrab   ?? (emp?.nome ?? "");
@@ -491,7 +487,7 @@ ${idePeriodosXml}` : ""}
           </ideEvento>
           <ideEmpregador>
             <tpInsc>${tpInscEmp}</tpInsc>
-            <nrInsc>${cnpjRaiz}</nrInsc>
+             <nrInsc>${nrInscEmpregador}</nrInsc>
           </ideEmpregador>
           <infoProcesso>
             <origem>${origem}</origem>
@@ -514,7 +510,7 @@ ${idePeriodosXml}` : ""}
               <codCateg>${codCateg}</codCateg>` : ""}${infoComplXml}
               <ideEstab>
                 <tpInsc>${tpInscEmp}</tpInsc>
-                <nrInsc>${cnpj}</nrInsc>${infoVlrXml}
+                <nrInsc>${nrInscEmpregador}</nrInsc>${infoVlrXml}
 
               </ideEstab>
             </infoContr>
@@ -529,7 +525,7 @@ ${idePeriodosXml}` : ""}
   <envioLoteEventos grupo="1">
     <ideEmpregador>
       <tpInsc>${tpInscEmp}</tpInsc>
-      <nrInsc>${cnpjRaiz}</nrInsc>
+      <nrInsc>${nrInscEmpregador}</nrInsc>
     </ideEmpregador>
     <ideTransmissor>
       <tpInsc>${transmissorTpInsc}</tpInsc>
@@ -549,8 +545,7 @@ export function generateS2501Xml(
   s2501?: S2501Data,
   cpfTransmissor?: string,
 ): string {
-  const cnpj       = cleanCnpj(transmission.cnpjEmpregador);
-  const cnpjRaiz   = cnpj.slice(0, 8);
+  const nrInscEmpregador = cleanIdentifier(transmission.cnpjEmpregador);
   const tpAmb      = transmission.ambiente === "producao" ? "1" : "2";
   const indRetif   = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
   const nrRec      = s2501?.nrRec ?? "";
@@ -560,7 +555,7 @@ export function generateS2501Xml(
   const verProc    = s2501?.verProc ?? "1.0";
   const tpInscEmp  = s2501?.tpInscEmpregador ?? "1";
   const transmissorTpInsc = cpfTransmissor ? "2" : tpInscEmp;
-  const transmissorNrInsc = cpfTransmissor ? cleanCpf(cpfTransmissor) : cnpjRaiz;
+  const transmissorNrInsc = cpfTransmissor ? cleanCpf(cpfTransmissor) : nrInscEmpregador;
 
   const tributacoes: S2501TribRow[] = s2501?.tributacoes ?? [];
 
@@ -584,7 +579,7 @@ export function generateS2501Xml(
 
   const eventosXml = workerList.map((emp, idx) => {
     // ID do evento no formato eSocial: ID + tpInsc + nrInsc_padded14 + data + hora + seq
-    const nrEvt   = generateEventId(cnpjRaiz, tpInscEmp, idx);
+    const nrEvt   = generateEventId(nrInscEmpregador, tpInscEmp, idx);
     const cpfTrab = s2501?.cpfTrab ? cleanCpf(s2501.cpfTrab) : (emp ? cleanCpf(emp.cpf) : "");
 
     // Build calcTrib entries (one per perRef)
@@ -616,7 +611,7 @@ ${crContribXml}
           </ideEvento>
           <ideEmpregador>
             <tpInsc>${tpInscEmp}</tpInsc>
-            <nrInsc>${cnpjRaiz}</nrInsc>
+            <nrInsc>${nrInscEmpregador}</nrInsc>
           </ideEmpregador>
           <ideProc>
             <nrProcTrab>${nrProcTrab || nrEvt}</nrProcTrab>
@@ -636,7 +631,7 @@ ${calcTribXml}` : ""}
   <envioLoteEventos grupo="2">
     <ideEmpregador>
       <tpInsc>${tpInscEmp}</tpInsc>
-      <nrInsc>${cnpjRaiz}</nrInsc>
+      <nrInsc>${nrInscEmpregador}</nrInsc>
     </ideEmpregador>
     <ideTransmissor>
       <tpInsc>${transmissorTpInsc}</tpInsc>

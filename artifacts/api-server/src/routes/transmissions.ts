@@ -8,6 +8,11 @@ import {
   ConsultarTransmissionParams,
 } from "@workspace/api-zod";
 import { generateS2500Xml, generateS2501Xml } from "../lib/esocial-xml.js";
+import {
+  validateS2500Fields as validateS2500FieldsStrict,
+  validateS2501Fields as validateS2501FieldsStrict,
+  formatValidationError as formatStrictValidationError,
+} from "../lib/esocial-validation.js";
 import { loadCert, signLoteXml, enviarLoteEventos, consultarLoteEventos } from "../lib/esocial-send.js";
 import type { Employee } from "@workspace/db";
 
@@ -58,7 +63,7 @@ function buildVirtualEmployee(form: typeof processFormsTable.$inferSelect): Empl
     cliente: form.cliente ?? null,
     nome: form.nomeReclamante,
     cpf: form.cpfReclamante,
-    matricula: "000000",
+    matricula: "",
     dataAdmissao: form.dataAdmissao ?? "",
     dataDesligamento: form.dataDesligamento ?? "",
     motivoDesligamento: form.motivoDesligamento ?? "99",
@@ -72,6 +77,101 @@ function buildVirtualEmployee(form: typeof processFormsTable.$inferSelect): Empl
     transmissionId: null,
     createdAt: form.createdAt,
   } as unknown as Employee;
+}
+
+// ─── Enrichment helper ───────────────────────────────────────────────────────
+// Converts processForm fields into the canonical s2500 payload fields so the
+// same code path is used both for pre-creation validation and for doTransmit.
+
+function toMonthRef(v: string): string {
+  if (!v) return v;
+  if (/^\d{4}-\d{2}$/.test(v)) return v;             // already AAAA-MM
+  if (/^\d{2}\/\d{4}$/.test(v)) {                    // MM/AAAA → AAAA-MM
+    const [m, y] = v.split("/"); return `${y}-${m}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v.slice(0, 7); // AAAA-MM-DD → AAAA-MM
+  return v;
+}
+
+function enrichS2500FromProcessForm(
+  s2500Raw: Record<string, unknown> | null | undefined,
+  pf: typeof processFormsTable.$inferSelect,
+): Record<string, unknown> {
+  const s = { ...(s2500Raw ?? {}) } as Record<string, unknown>;
+  const simNao = (v: string | null | undefined): string => (v === "Sim" ? "S" : "N");
+
+  if (!s.dtNascto && pf.dataNascimento) s.dtNascto = pf.dataNascimento;
+  if (!s.nis && pf.nisPis) s.nis = pf.nisPis;
+  if (!s.matricula && pf.matricula) s.matricula = pf.matricula;
+  if (!s.codMunic && pf.codMunicipio) s.codMunic = pf.codMunicipio;
+  if (!s.ufVara && pf.uf) s.ufVara = pf.uf;
+  if (!s.idVara && pf.vara) s.idVara = pf.vara;
+  if (!s.dtSent && pf.dataSentencaHomologacao) s.dtSent = pf.dataSentencaHomologacao;
+  if (!s.dtSent && pf.dataDecisao) s.dtSent = pf.dataDecisao;
+
+  if (!s.repercussao && pf.repercussaoProcesso) {
+    const m = String(pf.repercussaoProcesso).match(/^(\d+)/);
+    s.repercussao = m ? m[1] : String(pf.repercussaoProcesso);
+  }
+
+  if (!s.indReint) s.indReint = simNao(pf.reintegracao);
+  if (!s.indCateg) s.indCateg = simNao(pf.reconhecimentoCategoria);
+
+  // Competências: MM/AAAA → AAAA-MM
+  if (!s.iniProc && pf.competenciaInicial) s.iniProc = toMonthRef(pf.competenciaInicial);
+  if (!s.fimProc && pf.competenciaFinal)   s.fimProc = toMonthRef(pf.competenciaFinal);
+  if (s.iniProc) s.iniProc = toMonthRef(String(s.iniProc));
+  if (s.fimProc) s.fimProc = toMonthRef(String(s.fimProc));
+
+  if (!s.tpRegTrab && pf.regimeTrabalhista) {
+    const m: Record<string, string> = { CLT: "1", Estatutário: "2", "Legislação especial": "3" };
+    s.tpRegTrab = m[pf.regimeTrabalhista] ?? "1";
+  }
+  if (!s.tpRegPrev && pf.regimePrevidenciario) {
+    const m: Record<string, string> = { RGPS: "1", RPPS: "2" };
+    s.tpRegPrev = m[pf.regimePrevidenciario] ?? "1";
+  }
+
+  if (!s.tpContr && pf.tipoContrato) {
+    const codeMatch = String(pf.tipoContrato).match(/^([1-9])[\s\-—]/);
+    if (codeMatch) {
+      s.tpContr = codeMatch[1];
+    } else if (/^[1-9]$/.test(String(pf.tipoContrato))) {
+      s.tpContr = String(pf.tipoContrato);
+    } else {
+      const legacy: Record<string, string> = {
+        "Empregado": "1", "CLT": "1", "Empregado geral": "1",
+        "Doméstico": "1", "Trabalho temporário": "1", "Aprendiz": "1",
+        "Avulso portuário": "1", "Avulso não portuário": "1",
+        "Trabalhador intermitente": "1", "Trabalhador rural": "1",
+        "Contribuinte individual": "6", "Contrib. Individual": "6",
+        "Diretor": "6",
+      };
+      s.tpContr = legacy[pf.tipoContrato] ?? "1";
+    }
+  }
+
+  if (!s.vrSalFx && pf.remuneracaoBase) {
+    const salStr = String(pf.remuneracaoBase).replace(/\./g, "").replace(",", ".");
+    const salVal = parseFloat(salStr);
+    if (!isNaN(salVal) && salVal >= 0) {
+      s.vrSalFx = salVal;
+      if (!s.undSalFixo) s.undSalFixo = "5";
+    }
+  }
+  if (!s.dtRemun && pf.dataAdmissao) s.dtRemun = pf.dataAdmissao;
+
+  if (!s.dtCCP && pf.dataConciliacao) s.dtCCP = pf.dataConciliacao;
+  if (!s.tpCCP && pf.ambitoConciliacao) {
+    const tpMap: Record<string, string> = {
+      "Empresa": "1", "empresa": "1",
+      "Sindicato": "2", "sindicato": "2",
+      "NINTER": "3", "ninter": "3",
+    };
+    s.tpCCP = tpMap[String(pf.ambitoConciliacao)] ?? "1";
+  }
+
+  return s;
 }
 
 // ─── Validation helpers ──────────────────────────────────────────────────────
@@ -272,104 +372,7 @@ async function doTransmit(transmissionId: number): Promise<void> {
 
   // ─── Enrich s2500 from processForm when direct fields are absent ───────────
   if (extraData.processForm && (tx.eventType === "S2500" || tx.eventType === "S2500_S2501")) {
-    const pf = extraData.processForm;
-    const s = { ...(extraData.s2500 ?? {}) } as Record<string, unknown>;
-    const simNao = (v: string | null | undefined): string => (v === "Sim" ? "S" : "N");
-
-    if (!s.dtNascto && pf.dataNascimento) s.dtNascto = pf.dataNascimento;
-    if (!s.nis && pf.nisPis) s.nis = pf.nisPis;
-    if (!s.matricula && pf.matricula) s.matricula = pf.matricula;
-    if (!s.codMunic && pf.codMunicipio) s.codMunic = pf.codMunicipio;
-    if (!s.ufVara && pf.uf) s.ufVara = pf.uf;
-    if (!s.idVara && pf.vara) s.idVara = pf.vara;
-    if (!s.dtSent && pf.dataSentencaHomologacao) s.dtSent = pf.dataSentencaHomologacao;
-    if (!s.dtSent && pf.dataDecisao) s.dtSent = pf.dataDecisao;
-
-    // Repercussão: extrai código numérico "1 - Decisão com pagamento..." → "1"
-    if (!s.repercussao && pf.repercussaoProcesso) {
-      const m = String(pf.repercussaoProcesso).match(/^(\d+)/);
-      s.repercussao = m ? m[1] : String(pf.repercussaoProcesso);
-    }
-
-    // Indicadores S/N
-    if (!s.indReint) s.indReint = simNao(pf.reintegracao);
-    if (!s.indCateg) s.indCateg = simNao(pf.reconhecimentoCategoria);
-
-    // Período do processo — converte MM/AAAA para AAAA-MM se necessário
-    const toMonthRef = (v: string) => {
-      if (!v) return v;
-      if (/^\d{4}-\d{2}$/.test(v)) return v;         // já AAAA-MM
-      if (/^\d{2}\/\d{4}$/.test(v)) {                 // MM/AAAA
-        const [m, y] = v.split("/"); return `${y}-${m}`;
-      }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v.slice(0, 7); // AAAA-MM-DD
-      return v;
-    };
-    if (!s.iniProc && pf.competenciaInicial) s.iniProc = toMonthRef(pf.competenciaInicial);
-    if (!s.fimProc && pf.competenciaFinal)   s.fimProc = toMonthRef(pf.competenciaFinal);
-    // Corrige também valores já presentes mas no formato MM/AAAA (digitados pelo usuário)
-    if (s.iniProc) s.iniProc = toMonthRef(String(s.iniProc));
-    if (s.fimProc) s.fimProc = toMonthRef(String(s.fimProc));
-
-    // Regime trabalhista / previdenciário
-    if (!s.tpRegTrab && pf.regimeTrabalhista) {
-      const m: Record<string, string> = { CLT: "1", Estatutário: "2", "Legislação especial": "3" };
-      s.tpRegTrab = m[pf.regimeTrabalhista] ?? "1";
-    }
-    if (!s.tpRegPrev && pf.regimePrevidenciario) {
-      const m: Record<string, string> = { RGPS: "1", RPPS: "2" };
-      s.tpRegPrev = m[pf.regimePrevidenciario] ?? "1";
-    }
-
-    // Tipo de contrato (tpContr S-2500): situação do vínculo em relação ao eSocial (1-9)
-    // O formulário do cliente agora usa os mesmos 9 códigos do XSD com rótulos descritivos.
-    if (!s.tpContr && pf.tipoContrato) {
-      // Formato atual: "1 — Vínculo formalizado..." → extrai código 1-9
-      const codeMatch = String(pf.tipoContrato).match(/^([1-9])[\s\-—]/);
-      if (codeMatch) {
-        s.tpContr = codeMatch[1];
-      } else if (/^[1-9]$/.test(String(pf.tipoContrato))) {
-        s.tpContr = String(pf.tipoContrato);
-      } else {
-        // Legado: rótulos textuais antigos → mapeamento para código de situação
-        const legacy: Record<string, string> = {
-          // Empregados com vínculo → situação 1 (sem alteração de datas, default)
-          "Empregado": "1", "CLT": "1", "Empregado geral": "1",
-          "Doméstico": "1", "Trabalho temporário": "1", "Aprendiz": "1",
-          "Avulso portuário": "1", "Avulso não portuário": "1",
-          "Trabalhador intermitente": "1", "Trabalhador rural": "1",
-          // TSVE → situação 6
-          "Contribuinte individual": "6", "Contrib. Individual": "6",
-          "Diretor": "6",
-        };
-        s.tpContr = legacy[pf.tipoContrato] ?? "1";
-      }
-    }
-
-    // Remuneração base — obrigatória quando tpContr≠6 e tpRegTrab=1
-    if (!s.vrSalFx && pf.remuneracaoBase) {
-      const salStr = String(pf.remuneracaoBase).replace(/\./g, "").replace(",", ".");
-      const salVal = parseFloat(salStr);
-      if (!isNaN(salVal) && salVal >= 0) {
-        s.vrSalFx = salVal;
-        if (!s.undSalFixo) s.undSalFixo = "5"; // "5" = por mês (padrão)
-      }
-    }
-    if (!s.dtRemun && pf.dataAdmissao) s.dtRemun = pf.dataAdmissao;
-
-    // CCP/NINTER — campos para infoCCP quando origem=2
-    if (!s.dtCCP && pf.dataConciliacao) s.dtCCP = pf.dataConciliacao;
-    if (!s.tpCCP && pf.ambitoConciliacao) {
-      // ambitoConciliacao do formulário → tpCCP eSocial (melhor esforço)
-      const tpMap: Record<string, string> = {
-        "Empresa": "1", "empresa": "1",
-        "Sindicato": "2", "sindicato": "2",
-        "NINTER": "3", "ninter": "3",
-      };
-      s.tpCCP = tpMap[String(pf.ambitoConciliacao)] ?? "1";
-    }
-
-    extraData.s2500 = s;
+    extraData.s2500 = enrichS2500FromProcessForm(extraData.s2500, extraData.processForm);
   }
 
   try {
@@ -377,29 +380,40 @@ async function doTransmit(transmissionId: number): Promise<void> {
     const allValidationErrors: string[] = [];
 
     if (tx.eventType === "S2500" || tx.eventType === "S2500_S2501") {
-      const erros = validateS2500Fields(
-        extraData.s2500,
+      const erros = await validateS2500FieldsStrict(
+        extraData.s2500 as Parameters<typeof validateS2500FieldsStrict>[0],
+        tx.cnpjEmpregador,
         employees.map(e => ({
           cpf: e.cpf,
           nome: e.nome,
+          matricula: e.matricula,
           dataAdmissao: e.dataAdmissao,
           dataDesligamento: e.dataDesligamento,
         })),
         extraData.processForm ?? undefined,
+        tx.ambiente,
       );
       if (erros.length > 0) {
-        allValidationErrors.push(formatValidationError(erros, "S-2500"));
+        allValidationErrors.push(formatStrictValidationError(erros, "S-2500"));
       }
     }
 
     if (tx.eventType === "S2501" || tx.eventType === "S2500_S2501") {
-      const erros = validateS2501Fields(
-        extraData.s2501,
-        employees.map(e => ({ cpf: e.cpf })),
+      const erros = await validateS2501FieldsStrict(
+        extraData.s2501 as Parameters<typeof validateS2501FieldsStrict>[0],
+        tx.cnpjEmpregador,
+        employees.map(e => ({
+          cpf: e.cpf,
+          nome: e.nome,
+          matricula: e.matricula,
+          dataAdmissao: e.dataAdmissao,
+          dataDesligamento: e.dataDesligamento,
+        })),
         extraData.processForm ?? undefined,
+        tx.ambiente,
       );
       if (erros.length > 0) {
-        allValidationErrors.push(formatValidationError(erros, "S-2501"));
+        allValidationErrors.push(formatStrictValidationError(erros, "S-2501"));
       }
     }
 
@@ -655,6 +669,58 @@ router.post("/transmissions", async (req, res): Promise<void> => {
       .where(inArray(employeesTable.id, employeeIds));
   }
 
+  // ─── Pre-creation validation ────────────────────────────────────────────
+  // Run strict eSocial validation BEFORE inserting the record so that invalid
+  // transmissions are rejected synchronously with a 422 instead of being
+  // persisted as status="processing" only to immediately flip to status="error".
+
+  // Build the virtual employee list the same way doTransmit does
+  const validationEmployees: Parameters<typeof validateS2500FieldsStrict>[2] =
+    employees.length > 0
+      ? employees.map(e => ({
+          cpf: e.cpf, nome: e.nome, matricula: e.matricula,
+          dataAdmissao: e.dataAdmissao, dataDesligamento: e.dataDesligamento,
+        }))
+      : processForm
+        ? [{ cpf: processForm.cpfReclamante, nome: processForm.nomeReclamante,
+             matricula: "", dataAdmissao: processForm.dataAdmissao ?? "",
+             dataDesligamento: processForm.dataDesligamento ?? "" }]
+        : [];
+
+  // Enrich s2500 with processForm data (same logic as doTransmit)
+  const enrichedS2500 = processForm && (eventType === "S2500" || eventType === "S2500_S2501")
+    ? enrichS2500FromProcessForm(s2500 ?? null, processForm)
+    : s2500;
+
+  const preFlightErrors: string[] = [];
+
+  if (eventType === "S2500" || eventType === "S2500_S2501") {
+    const errs = await validateS2500FieldsStrict(
+      enrichedS2500 as Parameters<typeof validateS2500FieldsStrict>[0],
+      cnpjEmpregador,
+      validationEmployees,
+      processForm ?? undefined,
+      ambiente,
+    );
+    if (errs.length > 0) preFlightErrors.push(formatStrictValidationError(errs, "S-2500"));
+  }
+
+  if (eventType === "S2501" || eventType === "S2500_S2501") {
+    const errs = await validateS2501FieldsStrict(
+      s2501 as Parameters<typeof validateS2501FieldsStrict>[0],
+      cnpjEmpregador,
+      validationEmployees,
+      processForm ?? undefined,
+      ambiente,
+    );
+    if (errs.length > 0) preFlightErrors.push(formatStrictValidationError(errs, "S-2501"));
+  }
+
+  if (preFlightErrors.length > 0) {
+    res.status(422).json({ error: preFlightErrors.join("\n\n") });
+    return;
+  }
+
   const extraData = JSON.stringify({
     s2500: s2500 ?? null,
     s2501: s2501 ?? null,
@@ -662,7 +728,7 @@ router.post("/transmissions", async (req, res): Promise<void> => {
   });
 
   // Nome do usuário que está criando/finalizando a transmissão (via sessão)
-  const finalizedBy: string | null = (req.session as Record<string, unknown>)?.name as string ?? null;
+  const finalizedBy: string | null = (req.session as unknown as Record<string, unknown>)?.name as string ?? null;
 
   const [tx] = await db
     .insert(transmissionsTable)
@@ -911,7 +977,7 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
     retificacaoDe: id,
   });
 
-  const retifFinalizedBy: string | null = (req.session as Record<string, unknown>)?.name as string ?? null;
+  const retifFinalizedBy: string | null = (req.session as unknown as Record<string, unknown>)?.name as string ?? null;
 
   const [newTx] = await db
     .insert(transmissionsTable)

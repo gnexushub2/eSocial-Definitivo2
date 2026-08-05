@@ -640,7 +640,7 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         {d25.origem === "2" && (
           <>
             <Campo label="Data do acordo CCP/NINTER (dtCCP)" req>
-              <Input value={d25.dtCCP} onChange={e => u("dtCCP", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+              <Input type="date" value={d25.dtCCP} onChange={e => u("dtCCP", e.target.value)} className="h-9 text-sm" />
             </Campo>
             <Campo label="Tipo de CCP / NINTER (tpCCP)" req>
               <Sel value={d25.tpCCP} onChange={v => u("tpCCP", v)}>
@@ -658,7 +658,7 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
         {(d25.origem === "1" || d25.origem === "3") && (
           <>
             <Campo label="Data da Sentença/Homologação" req>
-              <Input value={d25.dtSent} onChange={e => u("dtSent", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+              <Input type="date" value={d25.dtSent} onChange={e => u("dtSent", e.target.value)} className="h-9 text-sm" />
             </Campo>
             <Campo label="UF da Vara" req>
               <Select
@@ -719,7 +719,7 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
           <Input value={d25.nmTrab} onChange={e => u("nmTrab", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="Data de Nascimento">
-          <Input value={d25.dtNascto} onChange={e => u("dtNascto", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+          <Input type="date" value={d25.dtNascto} onChange={e => u("dtNascto", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="NIS / PIS">
           <Input value={d25.nis} onChange={e => u("nis", e.target.value)} placeholder="000.00000.00-0" className="h-9 text-sm" />
@@ -753,10 +753,10 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
           </Sel>
         </Campo>
         <Campo label="Data de Admissão" req>
-          <Input value={d25.dtAdm} onChange={e => u("dtAdm", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+          <Input type="date" value={d25.dtAdm} onChange={e => u("dtAdm", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="Data de Desligamento">
-          <Input value={d25.dtDeslig} onChange={e => u("dtDeslig", e.target.value)} placeholder="DD/MM/AAAA" className="h-9 text-sm" />
+          <Input type="date" value={d25.dtDeslig} onChange={e => u("dtDeslig", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="Motivo de Desligamento">
           <Sel value={d25.mtvDeslig} onChange={v => u("mtvDeslig", v)}>
@@ -858,10 +858,10 @@ function EscrituracaoS2500({ d25, set25 }: { d25: D25; set25: React.Dispatch<Rea
 
       <Secao n="4.3" title="Consolidação dos Valores do Contrato (infoCons)">
         <Campo label="Início do Processo (AAAA-MM)" req>
-          <Input value={d25.iniProc} onChange={e => u("iniProc", e.target.value)} placeholder="2019-05" className="h-9 text-sm" />
+          <Input type="month" value={d25.iniProc} onChange={e => u("iniProc", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="Fim do Processo (AAAA-MM)" req>
-          <Input value={d25.fimProc} onChange={e => u("fimProc", e.target.value)} placeholder="2023-11" className="h-9 text-sm" />
+          <Input type="month" value={d25.fimProc} onChange={e => u("fimProc", e.target.value)} className="h-9 text-sm" />
         </Campo>
         <Campo label="Repercussão do Processo Trabalhista *" req full>
           <Sel value={d25.repercussao} onChange={v => u("repercussao", v)}>
@@ -1123,7 +1123,7 @@ function EscrituracaoS2501({ d25o1, set25o1 }: { d25o1: D25o1; set25o1: React.Di
 
       <Secao n="4.2" title="Informações de CP — Referência de Pagamento (infoPgtoTotGeral)">
         <Campo label="Mês/Ano de Pagamento (AAAA-MM)" req>
-          <Input value={d25o1.dtPgto} onChange={e => u("dtPgto", e.target.value)} placeholder="AAAA-MM" className="h-9 text-sm" />
+          <Input type="month" value={d25o1.dtPgto} onChange={e => u("dtPgto", e.target.value)} className="h-9 text-sm" />
         </Campo>
       </Secao>
 
@@ -1472,6 +1472,7 @@ export default function NovaTransmissao() {
 
   // Step 3
   const [certificateId, setCertificateId] = useState<number | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const { data: certs } = useListCertificates({ query: { queryKey: getListCertificatesQueryKey() } });
 
   // Pre-fill from URL form
@@ -1563,6 +1564,7 @@ export default function NovaTransmissao() {
   const createTransmission = useCreateTransmission({
     mutation: {
       onSuccess: tx => {
+        setValidationError(null);
         qc.invalidateQueries({ queryKey: getListTransmissionsQueryKey() });
         qc.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
         qc.invalidateQueries({ queryKey: getGetRecentTransmissionsQueryKey() });
@@ -1570,7 +1572,15 @@ export default function NovaTransmissao() {
         setSuccessState({ txId: tx.id, wasS2500: eventType === "S2500", repercussao: eventType === "S2500" ? d25.repercussao : undefined });
       },
       onError: (err: unknown) => {
-        toast({ title: err instanceof Error ? err.message : "Erro ao criar transmissão", variant: "destructive" });
+        // Extract the full validation message from the 422 response body.
+        // For other errors fall back to the Error message.
+        const apiData = (err as { data?: { error?: string } })?.data;
+        if (apiData?.error) {
+          setValidationError(apiData.error);
+        } else {
+          setValidationError(null);
+          toast({ title: err instanceof Error ? err.message : "Erro ao criar transmissão", variant: "destructive" });
+        }
       },
     },
   });
@@ -1966,6 +1976,22 @@ export default function NovaTransmissao() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Validation error panel — shown when the server rejects creation (422) */}
+        {validationError && step === STEPS.length - 1 && (
+          <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              Transmissão bloqueada — corrija os campos abaixo antes de enviar
+            </div>
+            <pre className="text-xs text-destructive/90 whitespace-pre-wrap break-words font-mono leading-relaxed">
+              {validationError}
+            </pre>
+            <Button variant="ghost" size="sm" className="text-xs text-muted-foreground h-7" onClick={() => setValidationError(null)}>
+              Fechar
+            </Button>
+          </div>
         )}
 
         {/* Navigation */}
