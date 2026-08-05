@@ -79,6 +79,7 @@ const FORMS_HEADER_MAP: Record<string, string> = {
   "Qual o tipo de Inscrição do cliente?": "tipo_inscricao_declarante",
   "Qual o CNPJ do cliente?": "cnpj_declarante",
   "Qual a Unidade de Negócio do cliente?": "unidade_negocio_declarante",
+  "Qual a divisão do cliente?": "unidade_negocio_declarante",
   "Qual tipo de Processo?": "tipo_processo",
   "Qual a razão social da reclamada principal?": "razao_social_reclamada",
   "Qual o tipo de Inscrição da reclamada principal?": "tipo_inscricao_reclamada",
@@ -94,6 +95,7 @@ const FORMS_HEADER_MAP: Record<string, string> = {
   "Qual o tipo de Inscrição do cliente?2": "tipo_inscricao_cliente",
   "Qual o CNPJ do cliente?2": "cnpj_cliente",
   "Qual a Unidade de Negócio do cliente?2": "unidade_negocio_cliente",
+  "Qual a divisão do cliente?2": "unidade_negocio_cliente",
   "Data da Conciliação CCP  ou NINTER": "data_conciliacao",
   "Data da Conciliação CCP ou NINTER": "data_conciliacao",
   "Âmbito da Conciliação CCP ou NINTER": "ambito_conciliacao",
@@ -203,10 +205,13 @@ function normalizeFormsRow(
   return out;
 }
 
-// Perguntas do Forms — ordem original para o template
+// Perguntas do Forms — ordem padrão (modelo Syngenta) para o template
+// Remove variantes antigas/duplicadas, mantém apenas a nomenclatura canônica
 const FORMS_QUESTIONS = Object.keys(FORMS_HEADER_MAP).filter(
-  // Remove a variante duplicada do CCP
-  (q) => q !== "Data da Conciliação CCP ou NINTER",
+  (q) =>
+    q !== "Data da Conciliação CCP ou NINTER" &&
+    q !== "Qual a Unidade de Negócio do cliente?" &&
+    q !== "Qual a Unidade de Negócio do cliente?2",
 );
 
 function downloadModeloPlanilha() {
@@ -220,7 +225,7 @@ function downloadModeloPlanilha() {
       "Qual a razão social do declarante/parte?": "Empresa ABC Ltda",
       "Qual o tipo de Inscrição do cliente?": "1 - CNPJ",
       "Qual o CNPJ do cliente?": "00.000.000/0001-00",
-      "Qual a Unidade de Negócio do cliente?": "Unidade SP",
+      "Qual a divisão do cliente?": "SE",
       "Qual tipo de Processo?": "1 - Próprio",
       "Qual a razão social da reclamada principal?": "",
       "Qual o tipo de Inscrição da reclamada principal?": "",
@@ -235,7 +240,7 @@ function downloadModeloPlanilha() {
       "Qual a razão social do cliente?": "Empresa ABC Ltda",
       "Qual o tipo de Inscrição do cliente?2": "1 - CNPJ",
       "Qual o CNPJ do cliente?2": "00.000.000/0001-00",
-      "Qual a Unidade de Negócio do cliente?2": "Unidade SP",
+      "Qual a divisão do cliente?2": "SE",
       "Data da Conciliação CCP  ou NINTER": "",
       "Âmbito da Conciliação CCP ou NINTER": "",
       "Qual o gatilho identificado para transmissão do S-2500?": "3 - TRÂNSITO EM JULGADO DA DECISÃO HOMOLOGATÓRIA DE CÁLCULOS (TOTAL/PARCIAL)",
@@ -280,7 +285,7 @@ function downloadModeloPlanilha() {
       "Qual a razão social do declarante/parte?": "Empresa XYZ SA",
       "Qual o tipo de Inscrição do cliente?": "1 - CNPJ",
       "Qual o CNPJ do cliente?": "11.111.111/0001-00",
-      "Qual a Unidade de Negócio do cliente?": "Unidade RJ",
+      "Qual a divisão do cliente?": "CP",
       "Qual tipo de Processo?": "1 - Próprio",
       "Qual a razão social da reclamada principal?": "",
       "Qual o tipo de Inscrição da reclamada principal?": "",
@@ -295,7 +300,7 @@ function downloadModeloPlanilha() {
       "Qual a razão social do cliente?": "Empresa XYZ SA",
       "Qual o tipo de Inscrição do cliente?2": "1 - CNPJ",
       "Qual o CNPJ do cliente?2": "11.111.111/0001-00",
-      "Qual a Unidade de Negócio do cliente?2": "Unidade RJ",
+      "Qual a divisão do cliente?2": "CP",
       "Data da Conciliação CCP  ou NINTER": "",
       "Âmbito da Conciliação CCP ou NINTER": "",
       "Qual o gatilho identificado para transmissão do S-2500?": "",
