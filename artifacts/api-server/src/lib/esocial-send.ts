@@ -220,9 +220,16 @@ function makeHttpsRequest(
   certInfo: CertInfo,
   timeoutMs = 60_000,
 ): Promise<string> {
-  // Log the target URL before every webservice call to make endpoint
-  // misconfigurations immediately visible in the server log.
-  console.log(`[eSocial] POST ${url}  SOAPAction: ${soapAction}`);
+  // Log the exact headers sent on the wire before every webservice call so
+  // endpoint / action mismatches are immediately visible in the server log.
+  // SOAPAction is SOAP 1.1: sent as a separate HTTP header, value quoted.
+  // Content-Type is text/xml (SOAP 1.1 — NOT application/soap+xml / SOAP 1.2).
+  const soapActionHeader = `"${soapAction}"`;
+  console.log(
+    `[eSocial] POST ${url}\n` +
+    `  Content-Type : text/xml;charset=UTF-8\n` +
+    `  SOAPAction   : ${soapActionHeader}`,
+  );
 
   return new Promise((resolve, reject) => {
     const urlObj = new URL(url);
@@ -234,7 +241,8 @@ function makeHttpsRequest(
       method: "POST",
       headers: {
         "Content-Type": "text/xml;charset=UTF-8",
-        SOAPAction: `"${soapAction}"`,
+        // SOAP 1.1: action is a separate HTTP header, value must be quoted.
+        SOAPAction: soapActionHeader,
         "Content-Length": Buffer.byteLength(body, "utf8"),
       },
       // Usa key+cert (PEM) para mTLS ao invés de pfx+passphrase — compatível com
@@ -289,10 +297,13 @@ export async function enviarLoteEventos(
   const url =
     ambiente === "producao" ? ENVIO_URL.producao : ENVIO_URL.homologacao;
 
+  // Namespace must match the WsEnviarLoteEventos service contract (new simplified
+  // endpoint). The old path /lote/eventos/envio/v1_1_0/ belongs to the legacy
+  // WsdlServicoEnviarLoteEventos endpoint and causes ContractFilter mismatch.
   const soapBody = `<?xml version="1.0" encoding="UTF-8"?>
 <soapenv:Envelope
   xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/">
+  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos/">
   <soapenv:Header/>
   <soapenv:Body>
     <v1:EnviarLoteEventos>
@@ -339,10 +350,13 @@ export async function consultarLoteEventos(
 
   const cleanCnpj = cnpj.replace(/\D/g, "");
 
+  // Namespace must match the WsConsultarLoteEventos service contract (new simplified
+  // endpoint). The old path /lote/eventos/consulta/v1_0_0/ belongs to the legacy
+  // WsdlServicoConsultarLoteEventos endpoint and causes ContractFilter mismatch.
   const soapBody = `<?xml version="1.0" encoding="UTF-8"?>
 <soapenv:Envelope
   xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/">
+  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos/">
   <soapenv:Header/>
   <soapenv:Body>
     <v1:ConsultarLoteEventos>
