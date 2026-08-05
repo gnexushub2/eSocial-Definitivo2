@@ -8,24 +8,27 @@ import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 
 // ─── eSocial webservice endpoints ──────────────────────────────────────────
+// URLs oficiais do Manual de Orientação do eSocial (versão simplificada sem versão no path).
+// Homologação usa o domínio producaorestrita; Produção usa webservices.esocial.gov.br.
+// Referência: https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc
 const ENVIO_URL = {
   producao:
-    "https://webservices.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/WsdlServicoEnviarLoteEventos.svc",
+    "https://webservices.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
   homologacao:
-    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/WsdlServicoEnviarLoteEventos.svc",
+    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
 };
 
 const CONSULTA_URL = {
   producao:
-    "https://webservices.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/WsdlServicoConsultarLoteEventos.svc",
+    "https://webservices.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
   homologacao:
-    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/WsdlServicoConsultarLoteEventos.svc",
+    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
 };
 
 const ENVIO_SOAP_ACTION =
-  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/ServicoEnviarLoteEventos/EnviarLoteEventos";
+  "http://www.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos/EnviarLoteEventos";
 const CONSULTA_SOAP_ACTION =
-  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/ServicoConsultarLoteEventos/ConsultarLoteEventos";
+  "http://www.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos/ConsultarLoteEventos";
 
 // ─── Certificate loading ────────────────────────────────────────────────────
 export interface CertInfo {
@@ -217,6 +220,10 @@ function makeHttpsRequest(
   certInfo: CertInfo,
   timeoutMs = 60_000,
 ): Promise<string> {
+  // Log the target URL before every webservice call to make endpoint
+  // misconfigurations immediately visible in the server log.
+  console.log(`[eSocial] POST ${url}  SOAPAction: ${soapAction}`);
+
   return new Promise((resolve, reject) => {
     const urlObj = new URL(url);
 
