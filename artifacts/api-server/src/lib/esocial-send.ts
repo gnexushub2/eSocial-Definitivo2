@@ -70,8 +70,13 @@ export function loadCert(pfxBase64: string, password: string): CertInfo {
 
 // ─── XML Signing ────────────────────────────────────────────────────────────
 function signEventXml(innerEventXml: string, certInfo: CertInfo): string {
-  const idMatch = innerEventXml.match(/Id="(EVT\d+)"/);
-  if (!idMatch) throw new Error("Id do evento não encontrado no XML");
+  // IDs gerados pelo sistema têm formato: ID + tpInsc(1) + nrInsc(14) + data(8) + hora(6) + seq(5) = 36 chars
+  // Ex: ID1123456780000120250101120000 00001
+  const idMatch = innerEventXml.match(/\bId="(ID\w+)"/);
+  if (!idMatch) throw new Error(
+    "Id do evento não encontrado no XML. Verifique se o XML foi gerado corretamente " +
+    "(o elemento raiz deve ter atributo Id=\"ID...\").",
+  );
   const eventId = idMatch[1];
 
   const certBase64 = certInfo.certPem

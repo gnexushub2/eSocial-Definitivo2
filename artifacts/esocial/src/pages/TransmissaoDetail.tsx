@@ -441,8 +441,64 @@ export default function TransmissaoDetail() {
           {tx.errorMessage && (
             <Card className="border-destructive/30 bg-destructive/5">
               <CardContent className="pt-4">
-                <p className="text-xs font-medium text-destructive mb-1">Mensagem de Erro</p>
-                <p className="text-sm text-destructive/80 break-words">{tx.errorMessage}</p>
+                <p className="text-xs font-medium text-destructive mb-2 flex items-center gap-1.5">
+                  ⚠️ Motivo do Erro &amp; Como Corrigir
+                </p>
+                <div className="space-y-3">
+                  {tx.errorMessage.split(/\n\n+/).map((block, bi) => {
+                    // Bloco de validação estruturado: começa com "❌" ou lista numerada
+                    const lines = block.split("\n");
+                    return (
+                      <div key={bi} className="rounded-md border border-destructive/20 bg-background/60 p-3">
+                        {lines.map((line, li) => {
+                          if (line.startsWith("❌")) {
+                            return (
+                              <p key={li} className="text-xs font-semibold text-destructive mb-2">
+                                {line.replace("❌ ", "")}
+                              </p>
+                            );
+                          }
+                          if (/^\d+\. \[/.test(line)) {
+                            // campo header: "1. [Campo]"
+                            return (
+                              <p key={li} className="text-xs font-medium text-foreground mt-2">
+                                {line}
+                              </p>
+                            );
+                          }
+                          if (line.trimStart().startsWith("Problema:")) {
+                            return (
+                              <p key={li} className="text-xs text-destructive/80 ml-3">
+                                {line.trim()}
+                              </p>
+                            );
+                          }
+                          if (line.trimStart().startsWith("Como corrigir:")) {
+                            return (
+                              <p key={li} className="text-xs text-blue-700 dark:text-blue-400 ml-3 font-medium">
+                                💡 {line.trim()}
+                              </p>
+                            );
+                          }
+                          if (line.startsWith("Como corrigir:") || line.includes("Como corrigir:")) {
+                            const [, ...rest] = line.split("Como corrigir:");
+                            return (
+                              <p key={li} className="text-xs text-blue-700 dark:text-blue-400 ml-3 font-medium">
+                                💡 Como corrigir: {rest.join("Como corrigir:").trim()}
+                              </p>
+                            );
+                          }
+                          if (!line.trim()) return null;
+                          return (
+                            <p key={li} className="text-xs text-muted-foreground ml-3">
+                              {line}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
               </CardContent>
             </Card>
           )}

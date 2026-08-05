@@ -74,6 +74,175 @@ function buildVirtualEmployee(form: typeof processFormsTable.$inferSelect): Empl
   } as unknown as Employee;
 }
 
+// ─── Validation helpers ──────────────────────────────────────────────────────
+
+interface ValidationError {
+  campo: string;
+  mensagem: string;
+  comoCorrigir: string;
+}
+
+function validateS2500Fields(
+  s2500: Record<string, unknown> | undefined,
+  employees: { cpf: string; nome: string; dataAdmissao: string; dataDesligamento: string }[],
+  processForm: typeof processFormsTable.$inferSelect | undefined,
+): ValidationError[] {
+  const erros: ValidationError[] = [];
+
+  // CPF do trabalhador
+  const cpfTrab = (s2500?.cpfTrab as string | undefined) ?? employees[0]?.cpf ?? processForm?.cpfReclamante;
+  if (!cpfTrab || cpfTrab.replace(/\D/g, "").length !== 11) {
+    erros.push({
+      campo: "CPF do Trabalhador",
+      mensagem: "CPF do trabalhador ausente ou inválido.",
+      comoCorrigir: "Verifique se o funcionário possui CPF válido (11 dígitos) cadastrado, ou informe cpfTrab no payload do evento S-2500.",
+    });
+  }
+
+  // Número do processo trabalhista
+  const nrProc = (s2500?.nrProc as string | undefined) ?? processForm?.numeroProcesso;
+  if (!nrProc || nrProc.trim().length < 5) {
+    erros.push({
+      campo: "Número do Processo (nrProcTrab)",
+      mensagem: "Número do processo trabalhista ausente ou muito curto.",
+      comoCorrigir: "Informe o número do processo judicial/administrativo (ex: 1234567-89.2023.5.02.0001) no campo 'nrProc' do evento S-2500, ou no formulário do processo.",
+    });
+  }
+
+  // Origem do processo
+  const origem = (s2500?.origemCode as string | undefined) ?? (s2500?.origem as string | undefined) ?? processForm?.origemProcesso;
+  const origemCodes = ["1", "2", "3"];
+  const origemResolvida = !origem ? "1" : /^[1-3]$/.test(String(origem)) ? String(origem) : /^([1-3])[\s\-—]/.exec(String(origem))?.[1];
+  if (origemResolvida && !origemCodes.includes(origemResolvida)) {
+    erros.push({
+      campo: "Origem do Processo (origem)",
+      mensagem: `Origem '${origem}' não é válida. Os valores aceitos são: 1=Decisão judicial (Trabalhista), 2=Acordo extrajudicial (CCP/NINTER), 3=Decisão judicial (Outros).`,
+      comoCorrigir: "Corrija o campo 'origem' no formulário do processo para um dos valores: '1 — Decisão judicial (Trabalhista)', '2 — Acordo extrajudicial', ou '3 — Decisão judicial (Outros)'.",
+    });
+  }
+
+  // Para origem 1 ou 3: campos do processo judicial
+  const origNum = parseInt(origemResolvida ?? "1", 10);
+  if (origNum === 1 || origNum === 3) {
+    const dtSent = (s2500?.dtSent as string | undefined) ?? processForm?.dataSentencaHomologacao ?? processForm?.dataDecisao;
+    if (!dtSent) {
+      erros.push({
+        campo: "Data da Sentença (dtSent)",
+        mensagem: "Data da sentença/homologação é obrigatória para processos judiciais (origem 1 ou 3).",
+        comoCorrigir: "Preencha o campo 'Data da Sentença/Homologação' ou 'Data da Decisão' no formulário do processo.",
+      });
+    }
+    const ufVara = (s2500?.ufVara as string | undefined) ?? processForm?.uf;
+    if (!ufVara) {
+      erros.push({
+        campo: "UF da Vara (ufVara)",
+        mensagem: "UF da vara trabalhista é obrigatória para processos judiciais.",
+        comoCorrigir: "Preencha o campo 'UF da Vara' no formulário do processo.",
+      });
+    }
+    const codMunic = (s2500?.codMunic as string | undefined) ?? processForm?.codMunicipio;
+    if (!codMunic) {
+      erros.push({
+        campo: "Código do Município (codMunic)",
+        mensagem: "Código IBGE do município é obrigatório para processos judiciais.",
+        comoCorrigir: "Preencha o campo 'Município' no formulário do processo (código IBGE de 7 dígitos).",
+      });
+    }
+    const idVara = (s2500?.idVara as string | undefined) ?? processForm?.vara;
+    if (!idVara) {
+      erros.push({
+        campo: "Identificação da Vara (idVara)",
+        mensagem: "Número/identificação da vara trabalhista é obrigatório para processos judiciais.",
+        comoCorrigir: "Preencha o campo 'Vara' no formulário do processo.",
+      });
+    }
+  }
+
+  // Para origem 2: campos CCP/NINTER
+  if (origNum === 2) {
+    const dtCCP = (s2500?.dtCCP as string | undefined) ?? processForm?.dataConciliacao;
+    if (!dtCCP) {
+      erros.push({
+        campo: "Data da Conciliação (dtCCP)",
+        mensagem: "Data da celebração do acordo CCP/NINTER é obrigatória para processos extrajudiciais (origem 2).",
+        comoCorrigir: "Preencha o campo 'Data da Conciliação' no formulário do processo.",
+      });
+    }
+    const tpCCP = (s2500?.tpCCP as string | undefined) ?? processForm?.ambitoConciliacao;
+    if (!tpCCP) {
+      erros.push({
+        campo: "Tipo de CCP (tpCCP)",
+        mensagem: "Tipo da CCP/NINTER é obrigatório para processos extrajudiciais.",
+        comoCorrigir: "Preencha o campo 'Âmbito da Conciliação' no formulário do processo (Empresa, Sindicato ou NINTER).",
+      });
+    }
+  }
+
+  // Período do processo (compIni/compFim)
+  const iniProc = (s2500?.iniProc as string | undefined) ?? processForm?.competenciaInicial;
+  const fimProc = (s2500?.fimProc as string | undefined) ?? processForm?.competenciaFinal;
+  if (!iniProc || !fimProc) {
+    erros.push({
+      campo: "Período do Processo (iniProc/fimProc)",
+      mensagem: `Competência ${!iniProc ? "inicial" : "final"} do período do processo está ausente.`,
+      comoCorrigir: "Preencha os campos 'Competência Inicial' e 'Competência Final' no formulário do processo (formato MM/AAAA).",
+    });
+  }
+
+  return erros;
+}
+
+function validateS2501Fields(
+  s2501: Record<string, unknown> | undefined,
+  employees: { cpf: string }[],
+  processForm: typeof processFormsTable.$inferSelect | undefined,
+): ValidationError[] {
+  const erros: ValidationError[] = [];
+
+  // CPF do trabalhador
+  const cpfTrab = (s2501?.cpfTrab as string | undefined) ?? employees[0]?.cpf ?? processForm?.cpfReclamante;
+  if (!cpfTrab || cpfTrab.replace(/\D/g, "").length !== 11) {
+    erros.push({
+      campo: "CPF do Trabalhador",
+      mensagem: "CPF do trabalhador ausente ou inválido no evento S-2501.",
+      comoCorrigir: "Verifique se o funcionário possui CPF válido (11 dígitos) cadastrado.",
+    });
+  }
+
+  // Número do processo
+  const nrProc = (s2501?.nrProc as string | undefined) ?? processForm?.numeroProcesso;
+  if (!nrProc || nrProc.trim().length < 5) {
+    erros.push({
+      campo: "Número do Processo (nrProc)",
+      mensagem: "Número do processo trabalhista ausente no evento S-2501.",
+      comoCorrigir: "Informe o número do processo no campo 'nrProc' do evento S-2501, ou no formulário do processo.",
+    });
+  }
+
+  // Tributações (infoCRContrib) — necessárias para o S-2501 ter conteúdo útil
+  const tributacoes = s2501?.tributacoes as unknown[] | undefined;
+  if (!tributacoes || tributacoes.length === 0) {
+    erros.push({
+      campo: "Tributações (tributacoes/infoCRContrib)",
+      mensagem: "Nenhuma tributação informada no evento S-2501. O evento S-2501 requer ao menos uma linha de contribuição previdenciária (infoCRContrib).",
+      comoCorrigir: "Preencha a tabela de tributações no formulário de transmissão com: período de referência, código de receita e valor da contribuição.",
+    });
+  }
+
+  return erros;
+}
+
+function formatValidationError(erros: ValidationError[], eventType: string): string {
+  const linhas = [
+    `❌ Não foi possível gerar o XML ${eventType} — ${erros.length} campo(s) com problema:`,
+    "",
+    ...erros.map((e, i) =>
+      `${i + 1}. [${e.campo}]\n   Problema: ${e.mensagem}\n   Como corrigir: ${e.comoCorrigir}`,
+    ),
+  ];
+  return linhas.join("\n");
+}
+
 async function doTransmit(transmissionId: number): Promise<void> {
   const [tx] = await db
     .select()
@@ -192,6 +361,47 @@ async function doTransmit(transmissionId: number): Promise<void> {
   }
 
   try {
+    // ─── Pre-flight validation ────────────────────────────────────────────────
+    const allValidationErrors: string[] = [];
+
+    if (tx.eventType === "S2500" || tx.eventType === "S2500_S2501") {
+      const erros = validateS2500Fields(
+        extraData.s2500,
+        employees.map(e => ({
+          cpf: e.cpf,
+          nome: e.nome,
+          dataAdmissao: e.dataAdmissao,
+          dataDesligamento: e.dataDesligamento,
+        })),
+        extraData.processForm ?? undefined,
+      );
+      if (erros.length > 0) {
+        allValidationErrors.push(formatValidationError(erros, "S-2500"));
+      }
+    }
+
+    if (tx.eventType === "S2501" || tx.eventType === "S2500_S2501") {
+      const erros = validateS2501Fields(
+        extraData.s2501,
+        employees.map(e => ({ cpf: e.cpf })),
+        extraData.processForm ?? undefined,
+      );
+      if (erros.length > 0) {
+        allValidationErrors.push(formatValidationError(erros, "S-2501"));
+      }
+    }
+
+    if (allValidationErrors.length > 0) {
+      await db
+        .update(transmissionsTable)
+        .set({
+          status: "error",
+          errorMessage: allValidationErrors.join("\n\n"),
+        })
+        .where(eq(transmissionsTable.id, transmissionId));
+      return;
+    }
+
     let xmlS2500: string | null = null;
     let xmlS2501: string | null = null;
 
@@ -235,15 +445,72 @@ async function doTransmit(transmissionId: number): Promise<void> {
       const certInfo = loadCert(certRow.pfxBase64, certRow.password);
 
       if (xmlS2500) {
-        xmlAssinadoS2500 = signLoteXml(xmlS2500, certInfo);
-        const envioResult = await enviarLoteEventos(xmlAssinadoS2500, certInfo, tx.ambiente);
+        try {
+          xmlAssinadoS2500 = signLoteXml(xmlS2500, certInfo);
+        } catch (signErr) {
+          throw new Error(
+            `Erro ao assinar XML S-2500: ${String(signErr)}\n` +
+            "Como corrigir: verifique se o certificado digital (.pfx) é válido, não está expirado e foi carregado corretamente.",
+          );
+        }
+        let envioResult: { protocolo: string | null; cdResposta: string | null; response: string };
+        try {
+          envioResult = await enviarLoteEventos(xmlAssinadoS2500, certInfo, tx.ambiente);
+        } catch (envioErr) {
+          throw new Error(
+            `Erro ao enviar lote S-2500 ao webservice eSocial: ${String(envioErr)}\n` +
+            "Como corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.",
+          );
+        }
         protocoloS2500 = envioResult.protocolo;
+
+        // Verificar se o eSocial retornou erro na resposta
+        if (!protocoloS2500 && envioResult.response) {
+          const cdMatch = envioResult.response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
+          const dscMatch = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/);
+          const cdResp = cdMatch?.[1];
+          const dscResp = dscMatch?.[1];
+          if (cdResp && cdResp !== "201" && cdResp !== "401") {
+            throw new Error(
+              `eSocial rejeitou o lote S-2500 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
+              "Como corrigir: revise os dados do evento, especialmente campos obrigatórios e formatos de data/CNPJ/CPF.",
+            );
+          }
+        }
       }
 
       if (xmlS2501) {
-        xmlAssinadoS2501 = signLoteXml(xmlS2501, certInfo);
-        const envioResult = await enviarLoteEventos(xmlAssinadoS2501, certInfo, tx.ambiente);
+        try {
+          xmlAssinadoS2501 = signLoteXml(xmlS2501, certInfo);
+        } catch (signErr) {
+          throw new Error(
+            `Erro ao assinar XML S-2501: ${String(signErr)}\n` +
+            "Como corrigir: verifique se o certificado digital (.pfx) é válido e não está expirado.",
+          );
+        }
+        let envioResult: { protocolo: string | null; cdResposta: string | null; response: string };
+        try {
+          envioResult = await enviarLoteEventos(xmlAssinadoS2501, certInfo, tx.ambiente);
+        } catch (envioErr) {
+          throw new Error(
+            `Erro ao enviar lote S-2501 ao webservice eSocial: ${String(envioErr)}\n` +
+            "Como corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).",
+          );
+        }
         protocoloS2501 = envioResult.protocolo;
+
+        if (!protocoloS2501 && envioResult.response) {
+          const cdMatch = envioResult.response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
+          const dscMatch = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/);
+          const cdResp = cdMatch?.[1];
+          const dscResp = dscMatch?.[1];
+          if (cdResp && cdResp !== "201" && cdResp !== "401") {
+            throw new Error(
+              `eSocial rejeitou o lote S-2501 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
+              "Como corrigir: revise as tributações informadas e os dados do evento.",
+            );
+          }
+        }
       }
     }
 
@@ -265,11 +532,13 @@ async function doTransmit(transmissionId: number): Promise<void> {
       })
       .where(eq(transmissionsTable.id, transmissionId));
   } catch (err) {
+    // Preserve the full error message (may be multi-line with "Como corrigir" guidance)
+    const errMsg = err instanceof Error ? err.message : String(err);
     await db
       .update(transmissionsTable)
       .set({
         status: "error",
-        errorMessage: String(err),
+        errorMessage: errMsg,
       })
       .where(eq(transmissionsTable.id, transmissionId));
   }
