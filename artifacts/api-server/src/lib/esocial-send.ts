@@ -1,4 +1,9 @@
 import * as https from "https";
+import { spawnSync } from "child_process";
+import { writeFileSync, unlinkSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import { randomBytes } from "crypto";
 import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 
@@ -30,8 +35,11 @@ export interface CertInfo {
   passphrase: string;
 }
 
-export function loadCert(pfxBase64: string, password: string): CertInfo {
-  const pfxBuffer = Buffer.from(pfxBase64, "base64");
+/**
+ * Tenta carregar via node-forge (PFX legados com RC2/DES/SHA-1).
+ * Lança exceção se o formato não for suportado (PFX modernos com AES/SHA-256).
+ */
+function loadCertViaForge(pfxBuffer: Buffer, password: string): CertInfo {
   const pfxDer = forge.util.createBuffer(pfxBuffer.toString("binary"));
   const pfxAsn1 = forge.asn1.fromDer(pfxDer);
   const pfx = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, password);
@@ -55,9 +63,7 @@ export function loadCert(pfxBase64: string, password: string): CertInfo {
   }
 
   if (!privateKey || !cert) {
-    throw new Error(
-      "Certificado inválido: chave privada ou certificado não encontrado no .pfx",
-    );
+    throw new Error("Certificado inválido: chave privada ou certificado não encontrado no .pfx");
   }
 
   return {
@@ -66,6 +72,78 @@ export function loadCert(pfxBase64: string, password: string): CertInfo {
     pfxBuffer,
     passphrase: password,
   };
+}
+
+/**
+ * Carrega cert/key via OpenSSL CLI — suporta PFX modernos (AES-256/SHA-256 MAC)
+ * que node-forge não consegue parsear.
+ */
+function loadCertViaOpenSSL(pfxBuffer: Buffer, password: string): CertInfo {
+  const tmpId = randomBytes(8).toString("hex");
+  const pfxPath = join(tmpdir(), `esocial_${tmpId}.pfx`);
+  writeFileSync(pfxPath, pfxBuffer);
+
+  try {
+    // Escapa a senha para evitar injeção em args de shell
+    const passArg = `pass:${password}`;
+
+    // Extrai chave privada (sem criptografia, sem certificados)
+    const tryExtract = (args: string[]) => spawnSync("openssl", args, { encoding: "utf8" });
+
+    let keyResult = tryExtract([
+      "pkcs12", "-in", pfxPath, "-nocerts", "-nodes", "-passin", passArg,
+    ]);
+    // OpenSSL 3.x: PFX legados precisam de -legacy; modernos não precisam
+    if (keyResult.status !== 0) {
+      keyResult = tryExtract([
+        "pkcs12", "-in", pfxPath, "-nocerts", "-nodes", "-passin", passArg, "-legacy",
+      ]);
+    }
+    if (keyResult.status !== 0 || !keyResult.stdout.includes("PRIVATE KEY")) {
+      throw new Error(
+        `OpenSSL não extraiu a chave privada do PFX: ${(keyResult.stderr ?? "").trim() || "erro desconhecido"}.\n` +
+        "Verifique se a senha do certificado está correta.",
+      );
+    }
+
+    // Extrai certificado do cliente (sem CAs intermediárias)
+    let certResult = tryExtract([
+      "pkcs12", "-in", pfxPath, "-nokeys", "-clcerts", "-passin", passArg,
+    ]);
+    if (certResult.status !== 0) {
+      certResult = tryExtract([
+        "pkcs12", "-in", pfxPath, "-nokeys", "-clcerts", "-passin", passArg, "-legacy",
+      ]);
+    }
+    if (certResult.status !== 0 || !certResult.stdout.includes("CERTIFICATE")) {
+      throw new Error(
+        `OpenSSL não extraiu o certificado do PFX: ${(certResult.stderr ?? "").trim() || "erro desconhecido"}.`,
+      );
+    }
+
+    return {
+      privateKeyPem: keyResult.stdout,
+      certPem: certResult.stdout,
+      pfxBuffer,
+      passphrase: password,
+    };
+  } finally {
+    try { unlinkSync(pfxPath); } catch { /* ignora */ }
+  }
+}
+
+/**
+ * Carrega certificado .pfx: tenta node-forge primeiro (rápido, sem I/O),
+ * cai para OpenSSL CLI se o formato não for suportado (PFX modernos ICP-Brasil).
+ */
+export function loadCert(pfxBase64: string, password: string): CertInfo {
+  const pfxBuffer = Buffer.from(pfxBase64, "base64");
+  try {
+    return loadCertViaForge(pfxBuffer, password);
+  } catch {
+    // PFX moderno (AES-256 + SHA-256 MAC) — node-forge não suporta, usa OpenSSL
+    return loadCertViaOpenSSL(pfxBuffer, password);
+  }
 }
 
 // ─── XML Signing ────────────────────────────────────────────────────────────
@@ -152,8 +230,10 @@ function makeHttpsRequest(
         SOAPAction: `"${soapAction}"`,
         "Content-Length": Buffer.byteLength(body, "utf8"),
       },
-      pfx: certInfo.pfxBuffer,
-      passphrase: certInfo.passphrase,
+      // Usa key+cert (PEM) para mTLS ao invés de pfx+passphrase — compatível com
+      // PFX modernos (AES-256/SHA-256) que o TLS do Node.js não aceita via pfx buffer.
+      key: certInfo.privateKeyPem,
+      cert: certInfo.certPem,
       rejectUnauthorized: true,
       timeout: timeoutMs,
     };

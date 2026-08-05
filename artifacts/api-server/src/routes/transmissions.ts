@@ -295,9 +295,21 @@ async function doTransmit(transmissionId: number): Promise<void> {
     if (!s.indReint) s.indReint = simNao(pf.reintegracao);
     if (!s.indCateg) s.indCateg = simNao(pf.reconhecimentoCategoria);
 
-    // Período do processo
-    if (!s.iniProc && pf.competenciaInicial) s.iniProc = pf.competenciaInicial;
-    if (!s.fimProc && pf.competenciaFinal) s.fimProc = pf.competenciaFinal;
+    // Período do processo — converte MM/AAAA para AAAA-MM se necessário
+    const toMonthRef = (v: string) => {
+      if (!v) return v;
+      if (/^\d{4}-\d{2}$/.test(v)) return v;         // já AAAA-MM
+      if (/^\d{2}\/\d{4}$/.test(v)) {                 // MM/AAAA
+        const [m, y] = v.split("/"); return `${y}-${m}`;
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v.slice(0, 7); // AAAA-MM-DD
+      return v;
+    };
+    if (!s.iniProc && pf.competenciaInicial) s.iniProc = toMonthRef(pf.competenciaInicial);
+    if (!s.fimProc && pf.competenciaFinal)   s.fimProc = toMonthRef(pf.competenciaFinal);
+    // Corrige também valores já presentes mas no formato MM/AAAA (digitados pelo usuário)
+    if (s.iniProc) s.iniProc = toMonthRef(String(s.iniProc));
+    if (s.fimProc) s.fimProc = toMonthRef(String(s.fimProc));
 
     // Regime trabalhista / previdenciário
     if (!s.tpRegTrab && pf.regimeTrabalhista) {
@@ -448,29 +460,46 @@ async function doTransmit(transmissionId: number): Promise<void> {
         try {
           xmlAssinadoS2500 = signLoteXml(xmlS2500, certInfo);
         } catch (signErr) {
+          // Salva o XML bruto antes de lançar — para o usuário conseguir baixar
+          await db.update(transmissionsTable).set({ xmlS2500 }).where(eq(transmissionsTable.id, transmissionId));
           throw new Error(
             `Erro ao assinar XML S-2500: ${String(signErr)}\n` +
             "Como corrigir: verifique se o certificado digital (.pfx) é válido, não está expirado e foi carregado corretamente.",
           );
         }
+
         let envioResult: { protocolo: string | null; cdResposta: string | null; response: string };
         try {
           envioResult = await enviarLoteEventos(xmlAssinadoS2500, certInfo, tx.ambiente);
         } catch (envioErr) {
-          throw new Error(
-            `Erro ao enviar lote S-2500 ao webservice eSocial: ${String(envioErr)}\n` +
-            "Como corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.",
-          );
+          // Salva o XML gerado/assinado antes de lançar — envio de rede falhou,
+          // mas o XML está correto e pode ser baixado e enviado manualmente.
+          await db.update(transmissionsTable).set({
+            xmlS2500,
+            xmlAssinadoS2500,
+          }).where(eq(transmissionsTable.id, transmissionId));
+
+          const rawErr = String(envioErr);
+          const isDns = rawErr.includes("ENOTFOUND") || rawErr.includes("getaddrinfo");
+          const dnsHint = isDns
+            ? `\nO webservice eSocial (${tx.ambiente}) não está acessível neste ambiente. ` +
+              "O XML assinado foi salvo e pode ser baixado nesta tela. " +
+              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes."
+            : "\nComo corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.";
+
+          throw new Error(`Erro ao enviar lote S-2500 ao webservice eSocial: ${rawErr}${dnsHint}`);
         }
+
         protocoloS2500 = envioResult.protocolo;
 
-        // Verificar se o eSocial retornou erro na resposta
+        // Verificar se o eSocial retornou rejeição na resposta SOAP
         if (!protocoloS2500 && envioResult.response) {
           const cdMatch = envioResult.response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
           const dscMatch = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/);
           const cdResp = cdMatch?.[1];
           const dscResp = dscMatch?.[1];
           if (cdResp && cdResp !== "201" && cdResp !== "401") {
+            await db.update(transmissionsTable).set({ xmlS2500, xmlAssinadoS2500 }).where(eq(transmissionsTable.id, transmissionId));
             throw new Error(
               `eSocial rejeitou o lote S-2500 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
               "Como corrigir: revise os dados do evento, especialmente campos obrigatórios e formatos de data/CNPJ/CPF.",
@@ -483,20 +512,31 @@ async function doTransmit(transmissionId: number): Promise<void> {
         try {
           xmlAssinadoS2501 = signLoteXml(xmlS2501, certInfo);
         } catch (signErr) {
+          await db.update(transmissionsTable).set({ xmlS2500, xmlS2501, xmlAssinadoS2500 }).where(eq(transmissionsTable.id, transmissionId));
           throw new Error(
             `Erro ao assinar XML S-2501: ${String(signErr)}\n` +
             "Como corrigir: verifique se o certificado digital (.pfx) é válido e não está expirado.",
           );
         }
+
         let envioResult: { protocolo: string | null; cdResposta: string | null; response: string };
         try {
           envioResult = await enviarLoteEventos(xmlAssinadoS2501, certInfo, tx.ambiente);
         } catch (envioErr) {
-          throw new Error(
-            `Erro ao enviar lote S-2501 ao webservice eSocial: ${String(envioErr)}\n` +
-            "Como corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).",
-          );
+          await db.update(transmissionsTable).set({
+            xmlS2500, xmlS2501, xmlAssinadoS2500, xmlAssinadoS2501,
+          }).where(eq(transmissionsTable.id, transmissionId));
+
+          const rawErr = String(envioErr);
+          const isDns = rawErr.includes("ENOTFOUND") || rawErr.includes("getaddrinfo");
+          const dnsHint = isDns
+            ? `\nO webservice eSocial (${tx.ambiente}) não está acessível neste ambiente. ` +
+              "Os XMLs assinados foram salvos e podem ser baixados nesta tela."
+            : "\nComo corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).";
+
+          throw new Error(`Erro ao enviar lote S-2501 ao webservice eSocial: ${rawErr}${dnsHint}`);
         }
+
         protocoloS2501 = envioResult.protocolo;
 
         if (!protocoloS2501 && envioResult.response) {
@@ -505,6 +545,7 @@ async function doTransmit(transmissionId: number): Promise<void> {
           const cdResp = cdMatch?.[1];
           const dscResp = dscMatch?.[1];
           if (cdResp && cdResp !== "201" && cdResp !== "401") {
+            await db.update(transmissionsTable).set({ xmlS2500, xmlS2501, xmlAssinadoS2500, xmlAssinadoS2501 }).where(eq(transmissionsTable.id, transmissionId));
             throw new Error(
               `eSocial rejeitou o lote S-2501 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
               "Como corrigir: revise as tributações informadas e os dados do evento.",

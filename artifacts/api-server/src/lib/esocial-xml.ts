@@ -333,8 +333,9 @@ export function generateS2500Xml(
     const indMotDeslig = resolveSimNao(s2500?.indMotDeslig, s2500?.reconhMtvDeslig);
     const tpRegTrab = s2500?.tpRegTrab ?? "1";
     const tpRegPrev = s2500?.tpRegPrev ?? "1";
-    const compIni   = s2500?.iniProc ?? "";
-    const compFim   = s2500?.fimProc ?? "";
+    // compIni/compFim devem ser AAAA-MM — converte MM/AAAA ou MM/AAAA-DD se necessário
+    const compIni   = toMonthRef(s2500?.iniProc ?? "");
+    const compFim   = toMonthRef(s2500?.fimProc ?? "");
     const indReperc = s2500?.repercussao ?? "9";
     const obsProcTrab = s2500?.obsProc ?? "";
     const codCateg  = s2500?.codCateg ?? "";

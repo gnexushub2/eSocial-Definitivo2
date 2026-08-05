@@ -1,0 +1,20 @@
+Identificadores (CNPJ/CPF) — sempre sem máscara, só dígitos:
+• nrInsc quando tpInsc=1: exatamente 14 dígitos numéricos (CNPJ completo, não a raiz de 8 dígitos)
+• nrInsc quando tpInsc=2: exatamente 11 dígitos numéricos (CPF)
+• cpfTrab: exatamente 11 dígitos numéricos, sem pontuação
+• Regra: tpInsc e nrInsc são um par — validar o tamanho de nrInsc de acordo com o valor de tpInsc, não fixo
+Matrícula (matricula):
+• Não pode ser um CPF/CNPJ mascarado nem reaproveitar o CPF do trabalhador formatado
+• Deve ser exatamente igual à matrícula já cadastrada no vínculo (evento de admissão S-2200/S-2300) — buscar do cadastro interno, não gerar/formatar na hora
+• Sem caracteres de máscara (., -, /) a menos que façam parte da matrícula original do empregador
+Datas (dtSent, dtAdmOrig, dtNascto, compIni, compFim, etc.):
+• Formato ISO estrito: AAAA-MM-DD (data completa) ou AAAA-MM (competência, como em compIni/compFim)
+• Validar que é uma data real (rejeitar 2026-02-30, por exemplo)
+• dtSent não pode ser posterior à data atual do envio
+Município/UF:
+• codMunic: código IBGE de 7 dígitos, validado contra tabela oficial de municípios do eSocial (não aceitar qualquer número de 7 dígitos)
+• ufVara: deve ser uma das 27 siglas de UF válidas (enum fechado, não texto livre)
+Campos enumerados (tpInsc, tpAmb, indRetif, procEmi, origem, indContr, indReint, indCateg, indNatAtiv, indMotDeslig, indReperc):
+• Cada um tem um conjunto fechado de valores válidos definido no manual do eSocial (ex: tpAmb só aceita 1 ou 2) — validar contra enum, não aceitar qualquer valor
+• Se o sistema não tiver essas tabelas de domínio mapeadas ainda, criar uma constante/enum por campo e referenciar o Manual de Orientação do eSocial v. S-1.3 (disponível em https://www.gov.br/esocial/pt-br/documentacao-tecnica) para os valores exatos
+Implementação sugerida: criar uma camada de validação (schema/validator) por evento, executada logo antes da serialização XML, usando os XSDs oficiais do eSocial como fonte de verdade sempre que possível — evita duplicar regras manualmente e garante que qualquer alteração de leiaute (ex: futura versão S-1.4) seja pega automaticamente.
