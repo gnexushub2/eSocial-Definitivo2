@@ -6,3 +6,4 @@
 - [eSocial validation boundary](esocial-validation-boundary.md) — validate all event data before XML generation; invalid values must fail closed, not become defaults.
 - [Transmission detail emission metadata](transmission-detail-emission-metadata.md) — expose procEmi/verProc as scalar API fields; never pass React/query objects into JSON serialization.
 - [Real-data transmission policy](real-data-transmission-policy.md) — this product sends only real eSocial data; do not reintroduce restricted-environment gating.
+- [eSocial production endpoint diagnostics](esocial-production-endpoint-diagnostics.md) — test envio and consulta hostnames separately; a generic transport error can be DNS-only.
