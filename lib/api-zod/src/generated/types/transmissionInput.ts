@@ -10,6 +10,7 @@ import type { S2501Data } from "./s2501Data";
 
 export interface TransmissionInput {
   cnpjEmpregador: string;
+  /** Sempre producao; este aplicativo não transmite dados de teste */
   ambiente: string;
   /** Confirmação explícita obrigatória para transmissão em produção */
   productionConfirmed?: boolean;

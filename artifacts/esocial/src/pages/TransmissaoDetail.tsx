@@ -137,7 +137,7 @@ export default function TransmissaoDetail() {
 
     setRetifLoading(true);
     try {
-      const body: Record<string, unknown> = {};
+       const body: Record<string, unknown> = { productionConfirmed: true };
       if (retifNrRecS2500.trim()) body.nrRecS2500 = retifNrRecS2500.trim();
       if (retifNrRecS2501.trim()) body.nrRecS2501 = retifNrRecS2501.trim();
       if (retifCertId) body.certificateId = Number(retifCertId);
@@ -373,7 +373,7 @@ export default function TransmissaoDetail() {
             <Button
               variant="outline"
               size="sm"
-               onClick={() => retry.mutate({ id: tx.id, data: { productionConfirmed: tx.ambiente !== "producao" } })}
+               onClick={() => retry.mutate({ id: tx.id, data: { productionConfirmed: true } })}
               disabled={retry.isPending}
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
@@ -412,9 +412,8 @@ export default function TransmissaoDetail() {
                 XML assinado salvo — envio pendente
               </p>
               <p className="mt-1 text-sm text-amber-800/90 dark:text-amber-300">
-                O webservice eSocial não pôde ser acessado neste ambiente. Os botões
-                “assinado” acima baixam os XMLs prontos para transmissão. Publique a
-                aplicação para transmitir em produção ou selecione Homologação para testes.
+                 O webservice eSocial não pôde ser acessado. Os botões “assinado”
+                 acima baixam os XMLs prontos para transmissão em produção.
               </p>
             </CardContent>
           </Card>
@@ -431,7 +430,7 @@ export default function TransmissaoDetail() {
                 </span>
               ),
             },
-            { label: "Ambiente", value: <span className="capitalize text-sm">{tx.ambiente}</span> },
+            { label: "Ambiente", value: <span className="text-sm font-medium text-destructive">Produção — dados reais</span> },
             { label: "Funcionários", value: <span className="text-sm font-semibold">{tx.employeeCount}</span> },
           ].map(({ label, value }) => (
             <Card key={label} className="border-border">

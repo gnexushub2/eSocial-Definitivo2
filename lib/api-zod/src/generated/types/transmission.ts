@@ -9,7 +9,7 @@
 export interface Transmission {
   id: number;
   cnpjEmpregador: string;
-  /** producao ou homologacao */
+  /** producao para transmissões reais */
   ambiente: string;
   /** pending, processing, sent (lote recebido com protocolo), xml_generated, error */
   status: string;

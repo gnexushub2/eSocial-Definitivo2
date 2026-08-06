@@ -44,8 +44,8 @@ function assertTransmissionEnvironment(
   ambiente: unknown,
   productionConfirmed: unknown,
 ): string | null {
-  if (ambiente !== "homologacao" && ambiente !== "producao") {
-    return "Ambiente inválido. Use exatamente homologacao ou producao.";
+  if (ambiente !== "producao") {
+    return "Ambiente inválido. Este aplicativo transmite somente dados reais em producao.";
   }
   if (isProductionEnvironment(ambiente) && !hasProductionConfirmation(productionConfirmed)) {
     return (
@@ -54,50 +54,6 @@ function assertTransmissionEnvironment(
     );
   }
   return null;
-}
-
-function readProductionConfirmation(extraData: string | null): boolean {
-  if (!extraData) return false;
-  try {
-    const parsed = JSON.parse(extraData) as { productionConfirmed?: unknown };
-    return hasProductionConfirmation(parsed.productionConfirmed);
-  } catch {
-    return false;
-  }
-}
-
-function responseHasTagValue(response: string, tagNames: string[], expected?: string): boolean {
-  const names = tagNames.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const valuePattern = expected ? `\\s*${expected}\\s*` : "\\s*[^<]+?\\s*";
-  return new RegExp(
-    `<(?:[\\w.-]+:)?(?:${names})\\b[^>]*>${valuePattern}</(?:[\\w.-]+:)?(?:${names})>`,
-    "i",
-  ).test(response);
-}
-
-async function hasConfirmedHomologation(): Promise<boolean> {
-  const homologations = await db
-    .select({
-      consultaStatus: transmissionsTable.consultaStatus,
-      consultaResponse: transmissionsTable.consultaResponse,
-    })
-    .from(transmissionsTable)
-    .where(eq(transmissionsTable.ambiente, "homologacao"));
-
-  return homologations.some((row) => {
-    const response = row.consultaResponse ?? "";
-    const hasCstat201 = responseHasTagValue(response, ["cStat", "cdResposta"], "201");
-    const hasReceipt = responseHasTagValue(response, ["nrRec", "nrRecibo"]);
-    return row.consultaStatus === "processado" && hasCstat201 && hasReceipt;
-  });
-}
-
-async function productionReadinessError(): Promise<string | null> {
-  if (await hasConfirmedHomologation()) return null;
-  return (
-    "Produção bloqueada: ainda não há comprovante de homologação com cStat/cdResposta=201 " +
-    "e nrRec/nrRecibo na resposta da consulta. Conclua e consulte um lote em homologação antes de transmitir dados reais."
-  );
 }
 
 function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
@@ -602,13 +558,13 @@ async function doTransmit(transmissionId: number): Promise<void> {
             throw new EsocialEndpointUnavailableError(
               `Não foi possível acessar o webservice eSocial (${tx.ambiente}). ` +
               "O XML assinado foi salvo e pode ser baixado nesta tela. " +
-              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes.",
+              "Verifique a conexão com o webservice e tente novamente em produção.",
             );
           }
 
           throw new Error(
             `Erro ao enviar lote S-2500 ao webservice eSocial: ${rawErr}\n` +
-            "Como corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.",
+              "Como corrigir: verifique a conectividade de rede e se o certificado está autorizado para esse empregador.",
           );
         }
 
@@ -667,13 +623,13 @@ async function doTransmit(transmissionId: number): Promise<void> {
             throw new EsocialEndpointUnavailableError(
               `Não foi possível acessar o webservice eSocial (${tx.ambiente}). ` +
               "Os XMLs assinados foram salvos e podem ser baixados nesta tela. " +
-              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes.",
+              "Verifique a conexão com o webservice e tente novamente em produção.",
             );
           }
 
           throw new Error(
             `Erro ao enviar lote S-2501 ao webservice eSocial: ${rawErr}\n` +
-            "Como corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).",
+              "Como corrigir: verifique a conectividade de rede e as configurações do certificado.",
           );
         }
 
@@ -797,14 +753,6 @@ router.post("/transmissions", async (req, res): Promise<void> => {
     res.status(400).json({ error: environmentError });
     return;
   }
-  if (isProductionEnvironment(ambiente)) {
-    const readinessError = await productionReadinessError();
-    if (readinessError) {
-      res.status(409).json({ error: readinessError });
-      return;
-    }
-  }
-
   // Certificate is optional — when provided it must exist
   if (certificateId) {
     const [found] = await db
@@ -1092,14 +1040,6 @@ router.post("/transmissions/:id/retry", async (req, res): Promise<void> => {
     res.status(400).json({ error: environmentError });
     return;
   }
-  if (isProductionEnvironment(tx.ambiente)) {
-    const readinessError = await productionReadinessError();
-    if (readinessError) {
-      res.status(409).json({ error: readinessError });
-      return;
-    }
-  }
-
   await db
     .update(transmissionsTable)
     .set({ status: "processing", errorMessage: null })
@@ -1142,14 +1082,6 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
     res.status(400).json({ error: environmentError });
     return;
   }
-  if (isProductionEnvironment(original.ambiente)) {
-    const readinessError = await productionReadinessError();
-    if (readinessError) {
-      res.status(409).json({ error: readinessError });
-      return;
-    }
-  }
-
   // Carrega extraData original
   let extraData: {
     s2500?: Record<string, unknown>;

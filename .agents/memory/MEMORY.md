@@ -5,3 +5,4 @@
 - [S-2500 tpContr, origem, remuneracao, infoCCP — XSD corrections](esocial-s2500-tpcontr-origem.md) — tpContr=9 situação codes (not worker categories); origem=3 valid values; remuneracao mandatory for CLT; infoCCP mandatory for origem=2.
 - [eSocial validation boundary](esocial-validation-boundary.md) — validate all event data before XML generation; invalid values must fail closed, not become defaults.
 - [Transmission detail emission metadata](transmission-detail-emission-metadata.md) — expose procEmi/verProc as scalar API fields; never pass React/query objects into JSON serialization.
+- [Real-data transmission policy](real-data-transmission-policy.md) — this product sends only real eSocial data; do not reintroduce restricted-environment gating.

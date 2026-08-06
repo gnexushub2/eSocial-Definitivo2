@@ -679,7 +679,7 @@ export const DeleteProcessFormParams = zod.object({
 export const ListTransmissionsResponseItem = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
-  ambiente: zod.string().describe("producao ou homologacao"),
+  ambiente: zod.string().describe("producao para transmissões reais"),
   status: zod
     .string()
     .describe(
@@ -730,7 +730,9 @@ export const ListTransmissionsResponse = zod.array(
  */
 export const CreateTransmissionBody = zod.object({
   cnpjEmpregador: zod.string(),
-  ambiente: zod.string(),
+  ambiente: zod
+    .string()
+    .describe("Sempre producao; este aplicativo não transmite dados de teste"),
   productionConfirmed: zod
     .boolean()
     .optional()
@@ -878,7 +880,7 @@ export const RetryTransmissionBody = zod.object({
 export const RetryTransmissionResponse = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
-  ambiente: zod.string().describe("producao ou homologacao"),
+  ambiente: zod.string().describe("producao para transmissões reais"),
   status: zod
     .string()
     .describe(
@@ -958,7 +960,7 @@ export const GetDashboardSummaryResponse = zod.object({
 export const GetRecentTransmissionsResponseItem = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
-  ambiente: zod.string().describe("producao ou homologacao"),
+  ambiente: zod.string().describe("producao para transmissões reais"),
   status: zod
     .string()
     .describe(

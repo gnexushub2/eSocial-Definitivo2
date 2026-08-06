@@ -658,7 +658,7 @@ components:
           type: string
         ambiente:
           type: string
-          description: "producao ou homologacao"
+          description: "producao para transmissões reais"
         status:
           type: string
           description: "pending, processing, sent (lote recebido com protocolo), xml_generated, error"
@@ -739,6 +739,7 @@ components:
           type: string
         ambiente:
           type: string
+          description: "Sempre producao; este aplicativo não transmite dados de teste"
         productionConfirmed:
           type: boolean
           description: "Confirmação explícita obrigatória para transmissão em produção"

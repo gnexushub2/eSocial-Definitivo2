@@ -1457,7 +1457,7 @@ export default function NovaTransmissao() {
   const [productionConfirmOpen, setProductionConfirmOpen] = useState(false);
 
   // Step 0
-  const [ambiente, setAmbiente] = useState("homologacao");
+  const ambiente = "producao";
   const [eventType, setEventType] = useState(eventTypeFromUrl === "S2501" ? "S2501" : "S2500");
   const [cnpj, setCnpj] = useState("");
 
@@ -1682,7 +1682,7 @@ export default function NovaTransmissao() {
       data: {
         cnpjEmpregador: (eventType === "S2500" ? d25.nrInsc : d25o1.nrInsc) || cnpj,
         ambiente, eventType,
-        productionConfirmed: ambiente === "producao" && productionConfirmed,
+        productionConfirmed,
         employeeIds: [], certificateId,
         formId: selectedFormId ?? undefined,
         s2500: s2500Payload,
@@ -1865,15 +1865,11 @@ export default function NovaTransmissao() {
                 <Input placeholder="00.000.000/0000-00" value={cnpj} onChange={e => setCnpj(e.target.value)} />
                 <p className="text-xs text-muted-foreground">Pode ser preenchido automaticamente ao localizar o processo</p>
               </div>
-              <div className="space-y-1.5">
-                <Label>Ambiente</Label>
-                <Select value={ambiente} onValueChange={setAmbiente}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="homologacao">Homologação (Testes)</SelectItem>
-                    <SelectItem value="producao">Produção (Dados Reais)</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+                <p className="font-semibold text-destructive">Transmissão em produção</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Este aplicativo transmite somente dados reais ao eSocial.
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -2006,10 +2002,9 @@ export default function NovaTransmissao() {
                 <div className="flex justify-between"><span className="text-muted-foreground">CNPJ Empregador</span><span className="font-mono text-xs">{(eventType === "S2500" ? d25.nrInsc : d25o1.nrInsc) || cnpj}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Processo</span><span>{(eventType === "S2500" ? d25.nrProc : d25o1.nrProc) || "—"}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Trabalhador</span><span>{(eventType === "S2500" ? d25.nmTrab : d25o1.nmTrab) || "—"}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Ambiente</span>
-                  <span className={cn("font-medium", ambiente === "producao" ? "text-destructive" : "text-amber-600")}>
-                    {ambiente === "producao" ? "Produção" : "Homologação"}
-                  </span>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Ambiente</span>
+                  <span className="font-medium text-destructive">Produção — dados reais</span>
                 </div>
                 {eventType === "S2500" && d25.bcBases.length > 0 && (
                   <div className="flex justify-between"><span className="text-muted-foreground">Competências</span><span>{d25.bcBases.length} competência(s)</span></div>

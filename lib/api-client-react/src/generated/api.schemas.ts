@@ -122,7 +122,7 @@ export interface ConsultaResult {
 export interface Transmission {
   id: number;
   cnpjEmpregador: string;
-  /** producao ou homologacao */
+  /** producao para transmissões reais */
   ambiente: string;
   /** pending, processing, sent (lote recebido com protocolo), xml_generated, error */
   status: string;
@@ -194,6 +194,7 @@ export interface S2501Data {
 
 export interface TransmissionInput {
   cnpjEmpregador: string;
+  /** Sempre producao; este aplicativo não transmite dados de teste */
   ambiente: string;
   /** Confirmação explícita obrigatória para transmissão em produção */
   productionConfirmed?: boolean;

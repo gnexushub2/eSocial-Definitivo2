@@ -38,7 +38,7 @@ Sistema web para automação dos eventos eSocial S-2500 e S-2501, desenvolvido p
 - Auth por sessão (express-session + bcrypt) — sem JWT
 - eSocial XML gerado server-side com assinatura digital via certificado .pfx (node-forge + xml-crypto)
 - Schema multi-cliente: funcionários e transmissões são vinculados ao campo `cliente`
-- Ambiente dual: homologação e produção do eSocial configurável por transmissão
+- Transmissões reais ao ambiente de produção do eSocial
 - Consulta de protocolo via webservice eSocial (SOAP) após envio
 
 ## Product
