@@ -25,10 +25,14 @@ const CONSULTA_URL = {
     "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
 };
 
+// SOAPAction: the WCF service contract uses the versioned namespace (v1_1_0 / v1_0_0)
+// regardless of the simplified .svc URL. Confirmed by ACBr, nfephp and other
+// production implementations — the new WsEnviarLoteEventos.svc URL is just a
+// routing alias; the underlying WCF contract namespace has not changed.
 const ENVIO_SOAP_ACTION =
-  "http://www.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos/EnviarLoteEventos";
+  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/ServicoEnviarLoteEventos/EnviarLoteEventos";
 const CONSULTA_SOAP_ACTION =
-  "http://www.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos/ConsultarLoteEventos";
+  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/ServicoConsultarLoteEventos/ConsultarLoteEventos";
 
 // ─── Certificate loading ────────────────────────────────────────────────────
 export interface CertInfo {
@@ -297,19 +301,26 @@ export async function enviarLoteEventos(
   const url =
     ambiente === "producao" ? ENVIO_URL.producao : ENVIO_URL.homologacao;
 
-  // Namespace must match the WsEnviarLoteEventos service contract (new simplified
-  // endpoint). The old path /lote/eventos/envio/v1_1_0/ belongs to the legacy
-  // WsdlServicoEnviarLoteEventos endpoint and causes ContractFilter mismatch.
+  // Strip any leading XML declaration from the lote XML before embedding it
+  // in the SOAP envelope. An XML document can only have one declaration, and
+  // it must be at position 1. The outer envelope already carries its own
+  // <?xml?> — a second one inside the body causes WCF InternalServiceFault:
+  // "No characters can appear before the XML declaration."
+  const loteXmlBody = signedLoteXml.replace(/^<\?xml[^?]*\?>\s*/i, "");
+
+  // Namespace matches the versioned WCF service contract (v1_1_0), which is
+  // the same for both the old WsdlServicoEnviarLoteEventos.svc and the new
+  // simplified WsEnviarLoteEventos.svc routing alias.
   const soapBody = `<?xml version="1.0" encoding="UTF-8"?>
 <soapenv:Envelope
   xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos/">
+  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/">
   <soapenv:Header/>
   <soapenv:Body>
     <v1:EnviarLoteEventos>
       <v1:enviarLoteEventosWsInput>
         <eSocialEnvioLoteEventos>
-${signedLoteXml}
+${loteXmlBody}
         </eSocialEnvioLoteEventos>
       </v1:enviarLoteEventosWsInput>
     </v1:EnviarLoteEventos>
@@ -350,13 +361,13 @@ export async function consultarLoteEventos(
 
   const cleanCnpj = cnpj.replace(/\D/g, "");
 
-  // Namespace must match the WsConsultarLoteEventos service contract (new simplified
-  // endpoint). The old path /lote/eventos/consulta/v1_0_0/ belongs to the legacy
-  // WsdlServicoConsultarLoteEventos endpoint and causes ContractFilter mismatch.
+  // Namespace matches the versioned WCF service contract (v1_0_0), same as
+  // the envio contract pattern — the new WsConsultarLoteEventos.svc URL is
+  // a routing alias; the underlying contract namespace has not changed.
   const soapBody = `<?xml version="1.0" encoding="UTF-8"?>
 <soapenv:Envelope
   xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos/">
+  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/">
   <soapenv:Header/>
   <soapenv:Body>
     <v1:ConsultarLoteEventos>
