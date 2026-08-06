@@ -521,7 +521,7 @@ ${idePeriodosXml}` : ""}
   }).join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v01_01_00">
+<eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v1_1_1">
   <envioLoteEventos grupo="1">
     <ideEmpregador>
       <tpInsc>${tpInscEmp}</tpInsc>
@@ -627,7 +627,7 @@ ${calcTribXml}` : ""}
   }).join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v01_01_00">
+<eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/v1_1_1">
   <envioLoteEventos grupo="2">
     <ideEmpregador>
       <tpInsc>${tpInscEmp}</tpInsc>
