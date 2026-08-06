@@ -32,6 +32,74 @@ class EsocialReceiptPendingError extends Error {
   readonly transmissionPending = true;
 }
 
+function isProductionEnvironment(ambiente: string): boolean {
+  return ambiente === "producao";
+}
+
+function hasProductionConfirmation(value: unknown): boolean {
+  return value === true;
+}
+
+function assertTransmissionEnvironment(
+  ambiente: unknown,
+  productionConfirmed: unknown,
+): string | null {
+  if (ambiente !== "homologacao" && ambiente !== "producao") {
+    return "Ambiente inválido. Use exatamente homologacao ou producao.";
+  }
+  if (isProductionEnvironment(ambiente) && !hasProductionConfirmation(productionConfirmed)) {
+    return (
+      "Transmissão em produção bloqueada: é obrigatória a confirmação explícita " +
+      "de que o evento será enviado ao eSocial real."
+    );
+  }
+  return null;
+}
+
+function readProductionConfirmation(extraData: string | null): boolean {
+  if (!extraData) return false;
+  try {
+    const parsed = JSON.parse(extraData) as { productionConfirmed?: unknown };
+    return hasProductionConfirmation(parsed.productionConfirmed);
+  } catch {
+    return false;
+  }
+}
+
+function responseHasTagValue(response: string, tagNames: string[], expected?: string): boolean {
+  const names = tagNames.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const valuePattern = expected ? `\\s*${expected}\\s*` : "\\s*[^<]+?\\s*";
+  return new RegExp(
+    `<(?:[\\w.-]+:)?(?:${names})\\b[^>]*>${valuePattern}</(?:[\\w.-]+:)?(?:${names})>`,
+    "i",
+  ).test(response);
+}
+
+async function hasConfirmedHomologation(): Promise<boolean> {
+  const homologations = await db
+    .select({
+      consultaStatus: transmissionsTable.consultaStatus,
+      consultaResponse: transmissionsTable.consultaResponse,
+    })
+    .from(transmissionsTable)
+    .where(eq(transmissionsTable.ambiente, "homologacao"));
+
+  return homologations.some((row) => {
+    const response = row.consultaResponse ?? "";
+    const hasCstat201 = responseHasTagValue(response, ["cStat", "cdResposta"], "201");
+    const hasReceipt = responseHasTagValue(response, ["nrRec", "nrRecibo"]);
+    return row.consultaStatus === "processado" && hasCstat201 && hasReceipt;
+  });
+}
+
+async function productionReadinessError(): Promise<string | null> {
+  if (await hasConfirmedHomologation()) return null;
+  return (
+    "Produção bloqueada: ainda não há comprovante de homologação com cStat/cdResposta=201 " +
+    "e nrRec/nrRecibo na resposta da consulta. Conclua e consulte um lote em homologação antes de transmitir dados reais."
+  );
+}
+
 function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
   return {
     id: t.id,
@@ -680,6 +748,7 @@ router.post("/transmissions", async (req, res): Promise<void> => {
   const body = req.body as {
     cnpjEmpregador?: string;
     ambiente?: string;
+    productionConfirmed?: boolean;
     eventType?: string;
     employeeIds?: number[];
     certificateId?: number;
@@ -688,7 +757,16 @@ router.post("/transmissions", async (req, res): Promise<void> => {
     s2501?: Record<string, unknown>;
   };
 
-  const { cnpjEmpregador, ambiente, eventType, certificateId, formId, s2500, s2501 } = body;
+  const {
+    cnpjEmpregador,
+    ambiente,
+    productionConfirmed,
+    eventType,
+    certificateId,
+    formId,
+    s2500,
+    s2501,
+  } = body;
   const employeeIds = body.employeeIds ?? [];
 
   if (!cnpjEmpregador || !ambiente || !eventType) {
@@ -696,6 +774,19 @@ router.post("/transmissions", async (req, res): Promise<void> => {
       error: "Campos obrigatórios: cnpjEmpregador, ambiente, eventType",
     });
     return;
+  }
+
+  const environmentError = assertTransmissionEnvironment(ambiente, productionConfirmed);
+  if (environmentError) {
+    res.status(400).json({ error: environmentError });
+    return;
+  }
+  if (isProductionEnvironment(ambiente)) {
+    const readinessError = await productionReadinessError();
+    if (readinessError) {
+      res.status(409).json({ error: readinessError });
+      return;
+    }
   }
 
   // Certificate is optional — when provided it must exist
@@ -792,6 +883,7 @@ router.post("/transmissions", async (req, res): Promise<void> => {
     s2500: s2500 ?? null,
     s2501: s2501 ?? null,
     processForm: processForm ?? null,
+    productionConfirmed: isProductionEnvironment(ambiente) && hasProductionConfirmation(productionConfirmed),
   });
 
   // Nome do usuário que está criando/finalizando a transmissão (via sessão)
@@ -978,6 +1070,20 @@ router.post("/transmissions/:id/retry", async (req, res): Promise<void> => {
     return;
   }
 
+  const productionConfirmed = (req.body as { productionConfirmed?: unknown } | undefined)?.productionConfirmed;
+  const environmentError = assertTransmissionEnvironment(tx.ambiente, productionConfirmed);
+  if (environmentError) {
+    res.status(400).json({ error: environmentError });
+    return;
+  }
+  if (isProductionEnvironment(tx.ambiente)) {
+    const readinessError = await productionReadinessError();
+    if (readinessError) {
+      res.status(409).json({ error: readinessError });
+      return;
+    }
+  }
+
   await db
     .update(transmissionsTable)
     .set({ status: "processing", errorMessage: null })
@@ -1012,7 +1118,21 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
     s2500Overrides?: Record<string, unknown>;
     s2501Overrides?: Record<string, unknown>;
     certificateId?: number;
+    productionConfirmed?: boolean;
   };
+
+  const environmentError = assertTransmissionEnvironment(original.ambiente, body.productionConfirmed);
+  if (environmentError) {
+    res.status(400).json({ error: environmentError });
+    return;
+  }
+  if (isProductionEnvironment(original.ambiente)) {
+    const readinessError = await productionReadinessError();
+    if (readinessError) {
+      res.status(409).json({ error: readinessError });
+      return;
+    }
+  }
 
   // Carrega extraData original
   let extraData: {
@@ -1042,6 +1162,7 @@ router.post("/transmissions/:id/retificar", async (req, res): Promise<void> => {
     s2501: newS2501,
     processForm: extraData.processForm ?? null,
     retificacaoDe: id,
+    productionConfirmed: isProductionEnvironment(original.ambiente) && hasProductionConfirmation(body.productionConfirmed),
   });
 
   const retifFinalizedBy: string | null = (req.session as unknown as Record<string, unknown>)?.name as string ?? null;

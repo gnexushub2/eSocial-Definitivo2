@@ -11,6 +11,8 @@ import type { S2501Data } from "./s2501Data";
 export interface TransmissionInput {
   cnpjEmpregador: string;
   ambiente: string;
+  /** Confirmação explícita obrigatória para transmissão em produção */
+  productionConfirmed?: boolean;
   eventType: string;
   employeeIds?: number[];
   certificateId: number;

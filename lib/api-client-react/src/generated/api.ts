@@ -32,6 +32,7 @@ import type {
   ListProcessFormsParams,
   ProcessForm,
   ProcessFormInput,
+  ProductionConfirmationInput,
   Transmission,
   TransmissionDetail,
   TransmissionInput,
@@ -1751,11 +1752,14 @@ export const getRetryTransmissionUrl = (id: number) => {
 
 export const retryTransmission = async (
   id: number,
+  productionConfirmationInput?: ProductionConfirmationInput,
   options?: RequestInit,
 ): Promise<Transmission> => {
   return customFetch<Transmission>(getRetryTransmissionUrl(id), {
     ...options,
     method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(productionConfirmationInput),
   });
 };
 
@@ -1766,14 +1770,14 @@ export const getRetryTransmissionMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof retryTransmission>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<ProductionConfirmationInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof retryTransmission>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<ProductionConfirmationInput> },
   TContext
 > => {
   const mutationKey = ["retryTransmission"];
@@ -1787,11 +1791,11 @@ export const getRetryTransmissionMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof retryTransmission>>,
-    { id: number }
+    { id: number; data: BodyType<ProductionConfirmationInput> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return retryTransmission(id, requestOptions);
+    return retryTransmission(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -1800,7 +1804,8 @@ export const getRetryTransmissionMutationOptions = <
 export type RetryTransmissionMutationResult = NonNullable<
   Awaited<ReturnType<typeof retryTransmission>>
 >;
-
+export type RetryTransmissionMutationBody =
+  BodyType<ProductionConfirmationInput>;
 export type RetryTransmissionMutationError = ErrorType<unknown>;
 
 /**
@@ -1813,14 +1818,14 @@ export const useRetryTransmission = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof retryTransmission>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<ProductionConfirmationInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof retryTransmission>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<ProductionConfirmationInput> },
   TContext
 > => {
   return useMutation(getRetryTransmissionMutationOptions(options));

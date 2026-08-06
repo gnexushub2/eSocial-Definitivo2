@@ -392,6 +392,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductionConfirmationInput"
       responses:
         "200":
           description: Retried transmission
@@ -721,6 +727,9 @@ components:
           type: string
         ambiente:
           type: string
+        productionConfirmed:
+          type: boolean
+          description: "Confirmação explícita obrigatória para transmissão em produção"
         eventType:
           type: string
         employeeIds:
@@ -736,6 +745,13 @@ components:
           $ref: "#/components/schemas/S2500Data"
         s2501:
           $ref: "#/components/schemas/S2501Data"
+
+    ProductionConfirmationInput:
+      type: object
+      properties:
+        productionConfirmed:
+          type: boolean
+          description: "Confirmação explícita obrigatória para ação em produção"
 
     TransmissionDetail:
       type: object

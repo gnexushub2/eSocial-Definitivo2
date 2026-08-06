@@ -24,6 +24,7 @@ export * from "./listEmployeesParams";
 export * from "./listProcessFormsParams";
 export * from "./processForm";
 export * from "./processFormInput";
+export * from "./productionConfirmationInput";
 export * from "./s2500Data";
 export * from "./s2501Data";
 export * from "./transmission";

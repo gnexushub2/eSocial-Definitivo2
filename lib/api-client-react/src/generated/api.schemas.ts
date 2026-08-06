@@ -124,7 +124,7 @@ export interface Transmission {
   cnpjEmpregador: string;
   /** producao ou homologacao */
   ambiente: string;
-  /** pending, processing, sent, xml_generated, error */
+  /** pending, processing, sent (lote recebido com protocolo), xml_generated, error */
   status: string;
   /** S2500, S2501, S2500_S2501 */
   eventType: string;
@@ -175,6 +175,8 @@ export interface S2501Data {
 export interface TransmissionInput {
   cnpjEmpregador: string;
   ambiente: string;
+  /** Confirmação explícita obrigatória para transmissão em produção */
+  productionConfirmed?: boolean;
   eventType: string;
   employeeIds?: number[];
   certificateId: number;
@@ -182,6 +184,11 @@ export interface TransmissionInput {
   formId?: number;
   s2500?: S2500Data;
   s2501?: S2501Data;
+}
+
+export interface ProductionConfirmationInput {
+  /** Confirmação explícita obrigatória para ação em produção */
+  productionConfirmed?: boolean;
 }
 
 export interface TransmissionDetail {

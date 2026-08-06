@@ -9,21 +9,25 @@ import { SignedXml } from "xml-crypto";
 
 // ─── eSocial webservice endpoints ──────────────────────────────────────────
 // URLs oficiais do Manual de Orientação do eSocial (versão simplificada sem versão no path).
-// Homologação usa o domínio producaorestrita; Produção usa webservices.esocial.gov.br.
+// Os endpoints de envio e consulta de produção são subdomínios distintos.
 // Referência: https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc
-const ENVIO_URL = {
-  producao:
-    "https://webservices.envio.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
-  homologacao:
-    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
-};
+export const ESOCIAL_ENDPOINTS = {
+  envio: {
+    producao:
+      "https://webservices.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
+    homologacao:
+      "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
+  },
+  consulta: {
+    producao:
+      "https://webservices.consulta.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
+    homologacao:
+      "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
+  },
+} as const;
 
-const CONSULTA_URL = {
-  producao:
-    "https://webservices.consulta.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
-  homologacao:
-    "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
-};
+const ENVIO_URL = ESOCIAL_ENDPOINTS.envio;
+const CONSULTA_URL = ESOCIAL_ENDPOINTS.consulta;
 
 // SOAPAction: the WCF service contract uses the versioned namespace (v1_1_0 / v1_0_0)
 // regardless of the simplified .svc URL. Confirmed by ACBr, nfephp and other

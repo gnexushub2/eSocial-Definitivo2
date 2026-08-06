@@ -274,7 +274,9 @@ export function generateS2500Xml(
   cpfTransmissor?: string,
 ): string {
   const nrInscEmpregador = cleanIdentifier(transmission.cnpjEmpregador);
-  const tpAmb     = (s2500?.tpAmb ?? transmission.ambiente) === "producao" ? "1" : "2";
+  // tpAmb is server-owned: it must always match the persisted transmission
+  // environment and cannot be overridden by event payload data.
+  const tpAmb     = transmission.ambiente === "producao" ? "1" : "2";
   const indRetif  = (s2500?.indRetif === "Retificação" || s2500?.indRetif === "2") ? "2" : "1";
   const nrRec     = s2500?.nrRec ?? "";
   const procEmi   = s2500?.procEmi ?? "1";

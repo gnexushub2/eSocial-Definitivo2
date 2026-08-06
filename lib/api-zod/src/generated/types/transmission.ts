@@ -11,7 +11,7 @@ export interface Transmission {
   cnpjEmpregador: string;
   /** producao ou homologacao */
   ambiente: string;
-  /** pending, processing, sent, xml_generated, error */
+  /** pending, processing, sent (lote recebido com protocolo), xml_generated, error */
   status: string;
   /** S2500, S2501, S2500_S2501 */
   eventType: string;

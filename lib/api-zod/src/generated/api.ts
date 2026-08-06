@@ -682,7 +682,9 @@ export const ListTransmissionsResponseItem = zod.object({
   ambiente: zod.string().describe("producao ou homologacao"),
   status: zod
     .string()
-    .describe("pending, processing, sent, xml_generated, error"),
+    .describe(
+      "pending, processing, sent (lote recebido com protocolo), xml_generated, error",
+    ),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),
@@ -709,6 +711,10 @@ export const ListTransmissionsResponse = zod.array(
 export const CreateTransmissionBody = zod.object({
   cnpjEmpregador: zod.string(),
   ambiente: zod.string(),
+  productionConfirmed: zod
+    .boolean()
+    .optional()
+    .describe("Confirmação explícita obrigatória para transmissão em produção"),
   eventType: zod.string(),
   employeeIds: zod.array(zod.number()).optional(),
   certificateId: zod.number(),
@@ -822,13 +828,22 @@ export const RetryTransmissionParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const RetryTransmissionBody = zod.object({
+  productionConfirmed: zod
+    .boolean()
+    .optional()
+    .describe("Confirmação explícita obrigatória para ação em produção"),
+});
+
 export const RetryTransmissionResponse = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
   ambiente: zod.string().describe("producao ou homologacao"),
   status: zod
     .string()
-    .describe("pending, processing, sent, xml_generated, error"),
+    .describe(
+      "pending, processing, sent (lote recebido com protocolo), xml_generated, error",
+    ),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),
@@ -886,7 +901,9 @@ export const GetRecentTransmissionsResponseItem = zod.object({
   ambiente: zod.string().describe("producao ou homologacao"),
   status: zod
     .string()
-    .describe("pending, processing, sent, xml_generated, error"),
+    .describe(
+      "pending, processing, sent (lote recebido com protocolo), xml_generated, error",
+    ),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),

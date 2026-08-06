@@ -17,6 +17,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   ArrowLeft, ShieldCheck, Check, Search, FileText, Upload, Trash2,
   AlertTriangle, CheckCircle2, Plus, ArrowRight, Send, User, Download,
   Info,
@@ -1450,6 +1454,7 @@ export default function NovaTransmissao() {
 
   const [step, setStep] = useState(0);
   const [successState, setSuccessState] = useState<{ txId: number; wasS2500: boolean; repercussao?: string } | null>(null);
+  const [productionConfirmOpen, setProductionConfirmOpen] = useState(false);
 
   // Step 0
   const [ambiente, setAmbiente] = useState("homologacao");
@@ -1587,8 +1592,12 @@ export default function NovaTransmissao() {
 
   function parseFlt(v: string): number { return parseFloat((v || "0").replace(",", ".")) || 0; }
 
-  function handleSubmit() {
+  function handleSubmit(productionConfirmed = false) {
     if (!certificateId) { toast({ title: "Selecione um certificado", variant: "destructive" }); return; }
+    if (ambiente === "producao" && !productionConfirmed) {
+      setProductionConfirmOpen(true);
+      return;
+    }
 
     const s2500Payload = eventType === "S2500" ? {
       indRetif: d25.indRetif, nrRec: d25.nrRec, procEmi: d25.procEmi, verProc: d25.verProc,
@@ -1673,6 +1682,7 @@ export default function NovaTransmissao() {
       data: {
         cnpjEmpregador: (eventType === "S2500" ? d25.nrInsc : d25o1.nrInsc) || cnpj,
         ambiente, eventType,
+        productionConfirmed: ambiente === "producao" && productionConfirmed,
         employeeIds: [], certificateId,
         formId: selectedFormId ?? undefined,
         s2500: s2500Payload,
@@ -1776,6 +1786,40 @@ export default function NovaTransmissao() {
         <Link href="/transmissoes"><ArrowLeft className="h-3.5 w-3.5 mr-1.5" />Voltar</Link>
       </Button>
     }>
+      <AlertDialog open={productionConfirmOpen} onOpenChange={setProductionConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Confirmação obrigatória de produção
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <span className="block font-semibold text-foreground">
+                Você está prestes a transmitir um evento REAL ao eSocial.
+              </span>
+              <span className="block">
+                Esta ação não pode ser desfeita. O evento será enviado com <code>tpAmb=1</code> para os
+                webservices de produção e poderá gerar efeitos legais, fiscais e trabalhistas.
+              </span>
+              <span className="block">
+                Confirme somente depois de revisar os dados, o CNPJ, o trabalhador e o certificado digital.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setProductionConfirmOpen(false);
+                handleSubmit(true);
+              }}
+            >
+              Confirmar transmissão REAL
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="max-w-3xl">
         {/* Processo vinculado banner */}
         {selectedForm && step >= 1 && (
