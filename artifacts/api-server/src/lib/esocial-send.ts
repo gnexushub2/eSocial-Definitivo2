@@ -293,6 +293,30 @@ export interface EnvioResult {
   response: string;
 }
 
+/**
+ * Retorna true quando a falha aconteceu antes de o eSocial responder.
+ * Esses erros indicam indisponibilidade de rede/DNS do ambiente de execução,
+ * não rejeição do XML pelo eSocial.
+ */
+export function isEsocialTransportError(error: unknown): boolean {
+  const candidate = error as { code?: string } | null;
+  const code = candidate?.code ?? "";
+  const message = String(error);
+  return (
+    [
+      "ENOTFOUND",
+      "EAI_AGAIN",
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "ENETUNREACH",
+      "EHOSTUNREACH",
+    ].includes(code) ||
+    /\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/.test(message) ||
+    message.includes("Timeout na comunicação com o webservice eSocial")
+  );
+}
+
 export async function enviarLoteEventos(
   signedLoteXml: string,
   certInfo: CertInfo,

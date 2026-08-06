@@ -13,10 +13,20 @@ import {
   validateS2501Fields as validateS2501FieldsStrict,
   formatValidationError as formatStrictValidationError,
 } from "../lib/esocial-validation.js";
-import { loadCert, signLoteXml, enviarLoteEventos, consultarLoteEventos } from "../lib/esocial-send.js";
+import {
+  loadCert,
+  signLoteXml,
+  enviarLoteEventos,
+  consultarLoteEventos,
+  isEsocialTransportError,
+} from "../lib/esocial-send.js";
 import type { Employee } from "@workspace/db";
 
 const router = Router();
+
+class EsocialEndpointUnavailableError extends Error {
+  readonly endpointUnavailable = true;
+}
 
 function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
   return {
@@ -494,14 +504,18 @@ async function doTransmit(transmissionId: number): Promise<void> {
           }).where(eq(transmissionsTable.id, transmissionId));
 
           const rawErr = String(envioErr);
-          const isDns = rawErr.includes("ENOTFOUND") || rawErr.includes("getaddrinfo");
-          const dnsHint = isDns
-            ? `\nO webservice eSocial (${tx.ambiente}) não está acessível neste ambiente. ` +
+          if (isEsocialTransportError(envioErr)) {
+            throw new EsocialEndpointUnavailableError(
+              `Não foi possível acessar o webservice eSocial (${tx.ambiente}). ` +
               "O XML assinado foi salvo e pode ser baixado nesta tela. " +
-              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes."
-            : "\nComo corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.";
+              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes.",
+            );
+          }
 
-          throw new Error(`Erro ao enviar lote S-2500 ao webservice eSocial: ${rawErr}${dnsHint}`);
+          throw new Error(
+            `Erro ao enviar lote S-2500 ao webservice eSocial: ${rawErr}\n` +
+            "Como corrigir: verifique a conectividade de rede, o ambiente (homologação/produção) e se o certificado está autorizado para esse empregador.",
+          );
         }
 
         protocoloS2500 = envioResult.protocolo;
@@ -542,13 +556,18 @@ async function doTransmit(transmissionId: number): Promise<void> {
           }).where(eq(transmissionsTable.id, transmissionId));
 
           const rawErr = String(envioErr);
-          const isDns = rawErr.includes("ENOTFOUND") || rawErr.includes("getaddrinfo");
-          const dnsHint = isDns
-            ? `\nO webservice eSocial (${tx.ambiente}) não está acessível neste ambiente. ` +
-              "Os XMLs assinados foram salvos e podem ser baixados nesta tela."
-            : "\nComo corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).";
+          if (isEsocialTransportError(envioErr)) {
+            throw new EsocialEndpointUnavailableError(
+              `Não foi possível acessar o webservice eSocial (${tx.ambiente}). ` +
+              "Os XMLs assinados foram salvos e podem ser baixados nesta tela. " +
+              "Para transmitir, publique a aplicação (deploy) ou use o ambiente de homologação para testes.",
+            );
+          }
 
-          throw new Error(`Erro ao enviar lote S-2501 ao webservice eSocial: ${rawErr}${dnsHint}`);
+          throw new Error(
+            `Erro ao enviar lote S-2501 ao webservice eSocial: ${rawErr}\n` +
+            "Como corrigir: verifique a conectividade de rede e o ambiente (homologação/produção).",
+          );
         }
 
         protocoloS2501 = envioResult.protocolo;
@@ -589,10 +608,16 @@ async function doTransmit(transmissionId: number): Promise<void> {
   } catch (err) {
     // Preserve the full error message (may be multi-line with "Como corrigir" guidance)
     const errMsg = err instanceof Error ? err.message : String(err);
+    const endpointUnavailable =
+      err instanceof EsocialEndpointUnavailableError ||
+      (err as { endpointUnavailable?: boolean })?.endpointUnavailable === true;
     await db
       .update(transmissionsTable)
       .set({
-        status: "error",
+        // O XML já foi gerado e assinado. Uma indisponibilidade de DNS/rede
+        // não deve transformar esse resultado em erro de validação ou apagar
+        // a possibilidade de retransmitir depois.
+        status: endpointUnavailable ? "xml_generated" : "error",
         errorMessage: errMsg,
       })
       .where(eq(transmissionsTable.id, transmissionId));

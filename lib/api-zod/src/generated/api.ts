@@ -680,7 +680,9 @@ export const ListTransmissionsResponseItem = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
   ambiente: zod.string().describe("producao ou homologacao"),
-  status: zod.string().describe("pending, processing, sent, error"),
+  status: zod
+    .string()
+    .describe("pending, processing, sent, xml_generated, error"),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),
@@ -824,7 +826,9 @@ export const RetryTransmissionResponse = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
   ambiente: zod.string().describe("producao ou homologacao"),
-  status: zod.string().describe("pending, processing, sent, error"),
+  status: zod
+    .string()
+    .describe("pending, processing, sent, xml_generated, error"),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),
@@ -880,7 +884,9 @@ export const GetRecentTransmissionsResponseItem = zod.object({
   id: zod.number(),
   cnpjEmpregador: zod.string(),
   ambiente: zod.string().describe("producao ou homologacao"),
-  status: zod.string().describe("pending, processing, sent, error"),
+  status: zod
+    .string()
+    .describe("pending, processing, sent, xml_generated, error"),
   eventType: zod.string().describe("S2500, S2501, S2500_S2501"),
   employeeCount: zod.number(),
   protocoloEsocial: zod.string().nullish(),

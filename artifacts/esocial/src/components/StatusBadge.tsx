@@ -9,6 +9,7 @@ const statusConfig: Record<string, { label: string; className: string }> = {
   pendente: { label: "Pendente", className: "bg-amber-100 text-amber-800 border-amber-200" },
   processing: { label: "Processando", className: "bg-blue-100 text-blue-800 border-blue-200" },
   processando: { label: "Processando", className: "bg-blue-100 text-blue-800 border-blue-200" },
+  xml_generated: { label: "XML gerado — envio pendente", className: "bg-amber-100 text-amber-800 border-amber-200" },
 };
 
 export default function StatusBadge({ status }: { status: string }) {

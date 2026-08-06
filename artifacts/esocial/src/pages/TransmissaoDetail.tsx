@@ -328,9 +328,19 @@ export default function TransmissaoDetail() {
               <Download className="h-3.5 w-3.5 mr-1.5" />S-2500
             </Button>
           )}
+          {tx.xmlAssinadoS2500 && (
+            <Button variant="outline" size="sm" onClick={() => downloadXml(tx.xmlAssinadoS2500!, `s2500-${tx.id}-assinado.xml`)}>
+              <Download className="h-3.5 w-3.5 mr-1.5" />S-2500 assinado
+            </Button>
+          )}
           {tx.xmlS2501 && (
             <Button variant="outline" size="sm" onClick={() => downloadXml(tx.xmlS2501!, `s2501-${tx.id}.xml`)}>
               <Download className="h-3.5 w-3.5 mr-1.5" />S-2501
+            </Button>
+          )}
+          {tx.xmlAssinadoS2501 && (
+            <Button variant="outline" size="sm" onClick={() => downloadXml(tx.xmlAssinadoS2501!, `s2501-${tx.id}-assinado.xml`)}>
+              <Download className="h-3.5 w-3.5 mr-1.5" />S-2501 assinado
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={exportJson}>
@@ -351,7 +361,7 @@ export default function TransmissaoDetail() {
               Consultar Protocolo
             </Button>
           )}
-          {tx.status === "error" && (
+          {(tx.status === "error" || tx.status === "xml_generated") && (
             <Button
               variant="outline"
               size="sm"
@@ -359,7 +369,7 @@ export default function TransmissaoDetail() {
               disabled={retry.isPending}
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-              Retransmitir
+              {tx.status === "xml_generated" ? "Tentar enviar novamente" : "Retransmitir"}
             </Button>
           )}
           {canRetificar && (
@@ -387,6 +397,20 @@ export default function TransmissaoDetail() {
       }
     >
       <div className="space-y-6 max-w-5xl">
+        {tx.status === "xml_generated" && (
+          <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/20">
+            <CardContent className="pt-4">
+              <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                XML assinado salvo — envio pendente
+              </p>
+              <p className="mt-1 text-sm text-amber-800/90 dark:text-amber-300">
+                O webservice eSocial não pôde ser acessado neste ambiente. Os botões
+                “assinado” acima baixam os XMLs prontos para transmissão. Publique a
+                aplicação para transmitir em produção ou selecione Homologação para testes.
+              </p>
+            </CardContent>
+          </Card>
+        )}
         {/* Status cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[

@@ -655,7 +655,7 @@ components:
           description: "producao ou homologacao"
         status:
           type: string
-          description: "pending, processing, sent, error"
+          description: "pending, processing, sent, xml_generated, error"
         eventType:
           type: string
           description: "S2500, S2501, S2500_S2501"
