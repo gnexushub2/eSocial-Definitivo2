@@ -32,6 +32,26 @@ export interface TransmissionDetail {
    * @nullable
    */
   finalizedBy?: string | null;
+  /**
+   * Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental
+   * @nullable
+   */
+  procEmiS2500?: string | null;
+  /**
+   * Versão do processo usada no S-2500
+   * @nullable
+   */
+  verProcS2500?: string | null;
+  /**
+   * Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental
+   * @nullable
+   */
+  procEmiS2501?: string | null;
+  /**
+   * Versão do processo usada no S-2501
+   * @nullable
+   */
+  verProcS2501?: string | null;
   employees: Employee[];
   /** @nullable */
   xmlS2500?: string | null;

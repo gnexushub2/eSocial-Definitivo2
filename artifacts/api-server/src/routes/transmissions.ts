@@ -101,6 +101,18 @@ async function productionReadinessError(): Promise<string | null> {
 }
 
 function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
+  let emissionData: {
+    s2500?: { procEmi?: unknown; verProc?: unknown } | null;
+    s2501?: { procEmi?: unknown; verProc?: unknown } | null;
+  } = {};
+  try {
+    if (t.extraData) emissionData = JSON.parse(t.extraData) as typeof emissionData;
+  } catch {
+    // Dados auxiliares antigos ou inválidos não devem impedir a consulta da transmissão.
+  }
+  const s2500 = emissionData.s2500;
+  const s2501 = emissionData.s2501;
+
   return {
     id: t.id,
     cnpjEmpregador: t.cnpjEmpregador,
@@ -116,6 +128,10 @@ function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
     createdAt: t.createdAt.toISOString(),
     sentAt: t.sentAt ? t.sentAt.toISOString() : null,
     finalizedBy: t.finalizedBy ?? null,
+    procEmiS2500: s2500?.procEmi != null ? String(s2500.procEmi) : null,
+    verProcS2500: s2500?.verProc != null ? String(s2500.verProc) : null,
+    procEmiS2501: s2501?.procEmi != null ? String(s2501.procEmi) : null,
+    verProcS2501: s2501?.verProc != null ? String(s2501.verProc) : null,
   };
 }
 

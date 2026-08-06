@@ -213,6 +213,14 @@ export default function TransmissaoDetail() {
       consultaAt: tx.consultaAt,
       createdAt: tx.createdAt,
       sentAt: tx.sentAt,
+      processoEmissao: {
+        s2500: tx.procEmiS2500
+          ? { codigo: tx.procEmiS2500, versao: tx.verProcS2500 }
+          : null,
+        s2501: tx.procEmiS2501
+          ? { codigo: tx.procEmiS2501, versao: tx.verProcS2501 }
+          : null,
+      },
       employees: tx.employees,
       xmlS2500: tx.xmlS2500 ? "(see download)" : null,
       xmlS2501: tx.xmlS2501 ? "(see download)" : null,
@@ -365,7 +373,7 @@ export default function TransmissaoDetail() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => retry.mutate({ id: tx.id })}
+               onClick={() => retry.mutate({ id: tx.id, data: { productionConfirmed: tx.ambiente !== "producao" } })}
               disabled={retry.isPending}
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
@@ -461,6 +469,55 @@ export default function TransmissaoDetail() {
               )}
             </CardContent>
           </Card>
+
+          {(tx.procEmiS2500 || tx.procEmiS2501) && (
+            <Card className="border-border">
+              <CardContent className="pt-4 space-y-3">
+                <div>
+                  <p className="text-sm font-semibold">Processo de emissão</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Identificação do aplicativo informado em cada evento eSocial.
+                  </p>
+                </div>
+                <div className="space-y-2 text-sm">
+                  {tx.procEmiS2500 && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">S-2500</span>
+                      <span className="text-right">
+                        {tx.procEmiS2500 === "1"
+                          ? "Aplicativo do empregador"
+                          : tx.procEmiS2500 === "2"
+                          ? "Aplicativo governamental"
+                          : `Código ${tx.procEmiS2500}`}
+                        {tx.verProcS2500 ? (
+                          <span className="block text-xs text-muted-foreground">
+                            Versão {tx.verProcS2500}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  )}
+                  {tx.procEmiS2501 && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">S-2501</span>
+                      <span className="text-right">
+                        {tx.procEmiS2501 === "1"
+                          ? "Aplicativo do empregador"
+                          : tx.procEmiS2501 === "2"
+                          ? "Aplicativo governamental"
+                          : `Código ${tx.procEmiS2501}`}
+                        {tx.verProcS2501 ? (
+                          <span className="block text-xs text-muted-foreground">
+                            Versão {tx.verProcS2501}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
               {tx.errorMessage && (
             <Card className="border-destructive/30 bg-destructive/5">

@@ -700,6 +700,26 @@ export const ListTransmissionsResponseItem = zod.object({
     .string()
     .nullish()
     .describe("Nome do usuário que finalizou\/enviou a transmissão"),
+  procEmiS2500: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2500: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2500"),
+  procEmiS2501: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2501: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2501"),
 });
 export const ListTransmissionsResponse = zod.array(
   ListTransmissionsResponseItem,
@@ -780,6 +800,26 @@ export const GetTransmissionResponse = zod.object({
     .string()
     .nullish()
     .describe("Nome do usuário que finalizou\/enviou a transmissão"),
+  procEmiS2500: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2500: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2500"),
+  procEmiS2501: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2501: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2501"),
   employees: zod.array(
     zod.object({
       id: zod.number(),
@@ -859,6 +899,26 @@ export const RetryTransmissionResponse = zod.object({
     .string()
     .nullish()
     .describe("Nome do usuário que finalizou\/enviou a transmissão"),
+  procEmiS2500: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2500: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2500"),
+  procEmiS2501: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2501: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2501"),
 });
 
 /**
@@ -919,6 +979,26 @@ export const GetRecentTransmissionsResponseItem = zod.object({
     .string()
     .nullish()
     .describe("Nome do usuário que finalizou\/enviou a transmissão"),
+  procEmiS2500: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2500: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2500"),
+  procEmiS2501: zod
+    .string()
+    .nullish()
+    .describe(
+      "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental",
+    ),
+  verProcS2501: zod
+    .string()
+    .nullish()
+    .describe("Versão do processo usada no S-2501"),
 });
 export const GetRecentTransmissionsResponse = zod.array(
   GetRecentTransmissionsResponseItem,

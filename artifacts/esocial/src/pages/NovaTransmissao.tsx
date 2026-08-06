@@ -2065,7 +2065,7 @@ export default function NovaTransmissao() {
               </Button>
             </div>
           ) : (
-            <Button onClick={handleSubmit} disabled={createTransmission.isPending}>
+            <Button onClick={() => handleSubmit()} disabled={createTransmission.isPending}>
               {createTransmission.isPending ? "Enviando..." : (
                 <><Send className="h-4 w-4 mr-1.5" />Escriturar e Transmitir</>
               )}

@@ -683,6 +683,18 @@ components:
         finalizedBy:
           type: ["string", "null"]
           description: "Nome do usuário que finalizou/enviou a transmissão"
+        procEmiS2500:
+          type: ["string", "null"]
+          description: "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental"
+        verProcS2500:
+          type: ["string", "null"]
+          description: "Versão do processo usada no S-2500"
+        procEmiS2501:
+          type: ["string", "null"]
+          description: "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental"
+        verProcS2501:
+          type: ["string", "null"]
+          description: "Versão do processo usada no S-2501"
 
     InfoIndeniz:
       type: object
@@ -786,6 +798,18 @@ components:
         finalizedBy:
           type: ["string", "null"]
           description: "Nome do usuário que finalizou/enviou a transmissão"
+        procEmiS2500:
+          type: ["string", "null"]
+          description: "Processo de emissão do S-2500: 1=aplicativo do empregador, 2=aplicativo governamental"
+        verProcS2500:
+          type: ["string", "null"]
+          description: "Versão do processo usada no S-2500"
+        procEmiS2501:
+          type: ["string", "null"]
+          description: "Processo de emissão do S-2501: 1=aplicativo do empregador, 2=aplicativo governamental"
+        verProcS2501:
+          type: ["string", "null"]
+          description: "Versão do processo usada no S-2501"
         employees:
           type: array
           items:
