@@ -110,8 +110,8 @@ export default function Sidebar() {
         <div className="rounded-md px-3 py-2" style={{ background: "rgba(0,169,224,0.08)" }}>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/40 mb-1">Ambiente</p>
           <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#00A9E0" }}></span>
-            <p className="text-xs text-sidebar-foreground/60">Homologação</p>
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#ef4444" }}></span>
+            <p className="text-xs text-sidebar-foreground/70">Produção — dados reais</p>
           </div>
         </div>
         {user && (
