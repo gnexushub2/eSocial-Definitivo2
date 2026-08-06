@@ -226,7 +226,7 @@ export default function TransmissaoDetail() {
     URL.revokeObjectURL(url);
   }
 
-  const canConsultar = tx.status === "sent" && !!tx.protocoloEsocial;
+  const canConsultar = !!tx.protocoloEsocial;
   // Retificar disponível para transmissões enviadas/processadas E também com erro
   // (erro pode ser de envio, mas o eSocial pode já ter aceito uma versão anterior)
   const canRetificar =
@@ -455,18 +455,18 @@ export default function TransmissaoDetail() {
               </div>
               {tx.sentAt && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Enviado em</span>
+                  <span className="text-muted-foreground">Lote recebido em</span>
                   <span>{new Date(tx.sentAt).toLocaleString("pt-BR")}</span>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {tx.errorMessage && (
+              {tx.errorMessage && (
             <Card className="border-destructive/30 bg-destructive/5">
               <CardContent className="pt-4">
                 <p className="text-xs font-medium text-destructive mb-2 flex items-center gap-1.5">
-                  ⚠️ Motivo do Erro &amp; Como Corrigir
+                  Motivo do Erro ou Pendência
                 </p>
                 <div className="space-y-3">
                   {tx.errorMessage.split(/\n\n+/).map((block, bi) => {

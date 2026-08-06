@@ -13,14 +13,14 @@ import { SignedXml } from "xml-crypto";
 // Referência: https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc
 const ENVIO_URL = {
   producao:
-    "https://webservices.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
+    "https://webservices.envio.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
   homologacao:
     "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
 };
 
 const CONSULTA_URL = {
   producao:
-    "https://webservices.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
+    "https://webservices.consulta.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
   homologacao:
     "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/consultarloteeventos/WsConsultarLoteEventos.svc",
 };
@@ -293,6 +293,18 @@ export interface EnvioResult {
   response: string;
 }
 
+function readXmlTag(xml: string, tagName: string): string | null {
+  const escapedTagName = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = xml.match(
+    new RegExp(
+      `<(?:[\\w.-]+:)?${escapedTagName}\\b[^>]*>\\s*([^<]*?)\\s*</(?:[\\w.-]+:)?${escapedTagName}>`,
+      "i",
+    ),
+  );
+  const value = match?.[1]?.trim();
+  return value || null;
+}
+
 /**
  * Retorna true quando a falha aconteceu antes de o eSocial responder.
  * Esses erros indicam indisponibilidade de rede/DNS do ambiente de execução,
@@ -353,11 +365,10 @@ ${loteXmlBody}
 
   const response = await makeHttpsRequest(url, soapBody, ENVIO_SOAP_ACTION, certInfo);
 
-  const protocolMatch = response.match(/<nrRec>([^<]+)<\/nrRec>/);
-  const protocolo = protocolMatch ? protocolMatch[1].trim() : null;
-
-  const cdMatch = response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
-  const cdResposta = cdMatch ? cdMatch[1].trim() : null;
+  // O envio retorna protocoloEnvio dentro de dadosRecepcaoLote. nrRec é o
+  // recibo do evento e só aparece depois da consulta do processamento.
+  const protocolo = readXmlTag(response, "protocoloEnvio");
+  const cdResposta = readXmlTag(response, "cdResposta");
 
   return { protocolo, cdResposta, response };
 }
@@ -396,17 +407,11 @@ export async function consultarLoteEventos(
   <soapenv:Body>
     <v1:ConsultarLoteEventos>
       <v1:consultarLoteEventosWsInput>
-        <eSocialConsulta xmlns="http://www.esocial.gov.br/schema/lote/eventos/consulta/v01_01_00">
-          <download>
-            <ideEmpregador>
-              <tpInsc>1</tpInsc>
-              <nrInsc>${cleanCnpj}</nrInsc>
-            </ideEmpregador>
-            <solicDownloadEvtsPorNrRec>
-              <nrRec>${protocolo}</nrRec>
-            </solicDownloadEvtsPorNrRec>
-          </download>
-        </eSocialConsulta>
+         <eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/consulta/retornoProcessamento/v1_01_00">
+           <consultaLoteEventos>
+             <protocoloEnvio>${protocolo}</protocoloEnvio>
+           </consultaLoteEventos>
+         </eSocial>
       </v1:consultarLoteEventosWsInput>
     </v1:ConsultarLoteEventos>
   </soapenv:Body>
@@ -419,15 +424,14 @@ export async function consultarLoteEventos(
     certInfo,
   );
 
-  const cdMatch = response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
-  const cdResposta = cdMatch ? cdMatch[1].trim() : null;
+  const cdResposta = readXmlTag(response, "cdResposta");
 
   let status: ConsultaResult["status"];
   if (cdResposta === "101") {
-    status = "processado";
-  } else if (cdResposta === "201" || cdResposta === "401") {
     status = "pendente";
-  } else if (cdResposta && (cdResposta.startsWith("4") || cdResposta.startsWith("5"))) {
+  } else if (cdResposta === "201" || cdResposta === "202") {
+    status = "processado";
+  } else if (cdResposta && (cdResposta.startsWith("3") || cdResposta.startsWith("4") || cdResposta.startsWith("5"))) {
     status = "rejeitado";
   } else {
     status = "pendente";

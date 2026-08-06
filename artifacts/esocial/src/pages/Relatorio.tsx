@@ -112,7 +112,7 @@ async function fetchRelatorio(filtros: Filtros): Promise<RelatorioDados> {
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-    sent:             { label: "Enviado",          variant: "default" },
+    sent:             { label: "Lote recebido",    variant: "default" },
     xml_generated:    { label: "XML Gerado",        variant: "secondary" },
     pending:          { label: "Pendente",          variant: "secondary" },
     error:            { label: "Erro",              variant: "destructive" },

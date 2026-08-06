@@ -28,6 +28,10 @@ class EsocialEndpointUnavailableError extends Error {
   readonly endpointUnavailable = true;
 }
 
+class EsocialReceiptPendingError extends Error {
+  readonly transmissionPending = true;
+}
+
 function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
   return {
     id: t.id,
@@ -45,6 +49,12 @@ function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
     sentAt: t.sentAt ? t.sentAt.toISOString() : null,
     finalizedBy: t.finalizedBy ?? null,
   };
+}
+
+function formatEsocialResponse(response: string): string {
+  return response.length > 8_000
+    ? `${response.slice(0, 8_000)}\n[resposta do eSocial truncada]`
+    : response;
 }
 
 function formatEmployee(emp: typeof employeesTable.$inferSelect) {
@@ -522,17 +532,30 @@ async function doTransmit(transmissionId: number): Promise<void> {
 
         // Verificar se o eSocial retornou rejeição na resposta SOAP
         if (!protocoloS2500 && envioResult.response) {
-          const cdMatch = envioResult.response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
-          const dscMatch = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/);
-          const cdResp = cdMatch?.[1];
-          const dscResp = dscMatch?.[1];
-          if (cdResp && cdResp !== "201" && cdResp !== "401") {
+          const cdResp = envioResult.cdResposta;
+          const dscResp = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/)?.[1];
+          const loteRecebido = cdResp === "201" || cdResp === "202" || cdResp === "203";
+          if (cdResp && !loteRecebido) {
             await db.update(transmissionsTable).set({ xmlS2500, xmlAssinadoS2500 }).where(eq(transmissionsTable.id, transmissionId));
             throw new Error(
               `eSocial rejeitou o lote S-2500 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
               "Como corrigir: revise os dados do evento, especialmente campos obrigatórios e formatos de data/CNPJ/CPF.",
             );
           }
+
+          // Sem protocoloEnvio não existe confirmação de recepção, mesmo que
+          // o HTTP/SOAP tenha respondido. Nunca marcar como enviado nesse caso.
+          await db.update(transmissionsTable).set({
+            xmlS2500,
+            xmlAssinadoS2500,
+            errorMessage:
+              `O eSocial respondeu, mas não retornou o protocoloEnvio. ` +
+              `O lote não foi confirmado como recebido${cdResp ? ` (código ${cdResp})` : ""}.\n` +
+              `Resposta bruta:\n${formatEsocialResponse(envioResult.response)}`,
+          }).where(eq(transmissionsTable.id, transmissionId));
+          throw new EsocialReceiptPendingError(
+            "O eSocial não retornou o protocolo de recepção. O XML assinado foi salvo e o lote permanece pendente.",
+          );
         }
       }
 
@@ -573,25 +596,39 @@ async function doTransmit(transmissionId: number): Promise<void> {
         protocoloS2501 = envioResult.protocolo;
 
         if (!protocoloS2501 && envioResult.response) {
-          const cdMatch = envioResult.response.match(/<cdResposta>([^<]+)<\/cdResposta>/);
-          const dscMatch = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/);
-          const cdResp = cdMatch?.[1];
-          const dscResp = dscMatch?.[1];
-          if (cdResp && cdResp !== "201" && cdResp !== "401") {
+          const cdResp = envioResult.cdResposta;
+          const dscResp = envioResult.response.match(/<dscResposta>([^<]+)<\/dscResposta>/)?.[1];
+          const loteRecebido = cdResp === "201" || cdResp === "202" || cdResp === "203";
+          if (cdResp && !loteRecebido) {
             await db.update(transmissionsTable).set({ xmlS2500, xmlS2501, xmlAssinadoS2500, xmlAssinadoS2501 }).where(eq(transmissionsTable.id, transmissionId));
             throw new Error(
               `eSocial rejeitou o lote S-2501 (código ${cdResp}): ${dscResp ?? "sem descrição"}.\n` +
               "Como corrigir: revise as tributações informadas e os dados do evento.",
             );
           }
+
+          await db.update(transmissionsTable).set({
+            xmlS2500,
+            xmlS2501,
+            xmlAssinadoS2500,
+            xmlAssinadoS2501,
+            errorMessage:
+              `O eSocial respondeu, mas não retornou o protocoloEnvio. ` +
+              `O lote não foi confirmado como recebido${cdResp ? ` (código ${cdResp})` : ""}.\n` +
+              `Resposta bruta:\n${formatEsocialResponse(envioResult.response)}`,
+          }).where(eq(transmissionsTable.id, transmissionId));
+          throw new EsocialReceiptPendingError(
+            "O eSocial não retornou o protocolo de recepção. Os XMLs assinados foram salvos e o lote permanece pendente.",
+          );
         }
       }
     }
 
-    // Use S-2500 protocol as the primary protocol (or S-2501 if only S-2501)
+    // Use S-2500 protocol as the primary protocol (or S-2501 if only S-2501).
+    // A certificate only proves that the XML was signed; the eSocial protocol
+    // is the required proof that the lot was actually received.
     const protocolo = protocoloS2500 ?? protocoloS2501;
-    // Status: sent when signed+transmitted, xml_generated when only XML was produced
-    const finalStatus = certRow ? "sent" : "xml_generated";
+    const finalStatus = protocolo ? "sent" : "xml_generated";
 
     await db
       .update(transmissionsTable)
@@ -602,7 +639,7 @@ async function doTransmit(transmissionId: number): Promise<void> {
         xmlAssinadoS2500,
         xmlAssinadoS2501,
         protocoloEsocial: protocolo,
-        sentAt: certRow ? new Date() : null,
+        sentAt: protocolo ? new Date() : null,
       })
       .where(eq(transmissionsTable.id, transmissionId));
   } catch (err) {
@@ -611,14 +648,19 @@ async function doTransmit(transmissionId: number): Promise<void> {
     const endpointUnavailable =
       err instanceof EsocialEndpointUnavailableError ||
       (err as { endpointUnavailable?: boolean })?.endpointUnavailable === true;
+    const transmissionPending =
+      err instanceof EsocialReceiptPendingError ||
+      (err as { transmissionPending?: boolean })?.transmissionPending === true;
     await db
       .update(transmissionsTable)
       .set({
         // O XML já foi gerado e assinado. Uma indisponibilidade de DNS/rede
         // não deve transformar esse resultado em erro de validação ou apagar
         // a possibilidade de retransmitir depois.
-        status: endpointUnavailable ? "xml_generated" : "error",
-        errorMessage: errMsg,
+        status: endpointUnavailable || transmissionPending ? "xml_generated" : "error",
+        // A resposta bruta já foi salva antes da exceção de pendência.
+        // undefined mantém o diagnóstico salvo no update anterior.
+        errorMessage: transmissionPending ? undefined : errMsg,
       })
       .where(eq(transmissionsTable.id, transmissionId));
   }

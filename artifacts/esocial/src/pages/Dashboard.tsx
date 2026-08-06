@@ -35,7 +35,7 @@ export default function Dashboard() {
       bg: "bg-chart-5/10",
     },
     {
-      label: "Enviados",
+      label: "Lotes recebidos",
       value: summary?.sentCount ?? 0,
       icon: CheckCircle2,
       color: "text-chart-2",
