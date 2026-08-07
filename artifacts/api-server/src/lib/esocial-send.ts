@@ -36,7 +36,7 @@ const CONSULTA_URL = ESOCIAL_ENDPOINTS.consulta;
 const ENVIO_SOAP_ACTION =
   "http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/v1_1_0/ServicoEnviarLoteEventos/EnviarLoteEventos";
 const CONSULTA_SOAP_ACTION =
-  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/ServicoConsultarLoteEventos/ConsultarLoteEventos";
+  "http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/consulta/retornoProcessamento/v1_1_0/ServicoConsultarLoteEventos/ConsultarLoteEventos";
 
 // ─── Certificate loading ────────────────────────────────────────────────────
 export interface CertInfo {
