@@ -7,6 +7,7 @@ import {
   UploadCertificateBody,
   DeleteCertificateParams,
 } from "@workspace/api-zod";
+import { encryptCertificatePassword } from "../lib/certificate-crypto.js";
 
 const router = Router();
 
@@ -31,7 +32,7 @@ router.post("/certificates", async (req, res): Promise<void> => {
   const { name, cpf, pfxBase64, password } = parsed.data;
   const [cert] = await db
     .insert(certificatesTable)
-    .values({ name, cpf, pfxBase64, password })
+    .values({ name, cpf, pfxBase64, password: encryptCertificatePassword(password) })
     .returning();
   res.status(201).json({
     id: cert.id,
@@ -83,7 +84,7 @@ router.post("/certificates/generate-test", async (req, res): Promise<void> => {
         name: `Certificado de Teste (${cpf})`,
         cpf,
         pfxBase64,
-        password,
+        password: encryptCertificatePassword(password),
         validUntil: expires.toISOString().slice(0, 10),
       })
       .returning();
@@ -94,7 +95,6 @@ router.post("/certificates/generate-test", async (req, res): Promise<void> => {
       cpf: saved.cpf,
       validUntil: saved.validUntil ?? null,
       createdAt: saved.createdAt.toISOString(),
-      password,
     });
   } catch (err) {
     req.log.error(err, "generate-test-cert failed");

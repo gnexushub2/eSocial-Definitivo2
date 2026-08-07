@@ -6,6 +6,7 @@ import { join } from "path";
 import { randomBytes } from "crypto";
 import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
+import { decryptCertificatePassword } from "./certificate-crypto.js";
 
 // ─── eSocial webservice endpoints ──────────────────────────────────────────
 // URLs oficiais do Manual de Orientação do eSocial (versão simplificada sem versão no path).
@@ -29,7 +30,7 @@ export const ESOCIAL_ENDPOINTS = {
 const ENVIO_URL = ESOCIAL_ENDPOINTS.envio;
 const CONSULTA_URL = ESOCIAL_ENDPOINTS.consulta;
 
-// SOAPAction: the WCF service contract uses the versioned namespace (v1_1_0 / v1_0_0)
+// SOAPAction: the WCF service contract uses the versioned namespace (v1_1_0)
 // regardless of the simplified .svc URL. Confirmed by ACBr, nfephp and other
 // production implementations — the new WsEnviarLoteEventos.svc URL is just a
 // routing alias; the underlying WCF contract namespace has not changed.
@@ -147,7 +148,8 @@ function loadCertViaOpenSSL(pfxBuffer: Buffer, password: string): CertInfo {
  * Carrega certificado .pfx: tenta node-forge primeiro (rápido, sem I/O),
  * cai para OpenSSL CLI se o formato não for suportado (PFX modernos ICP-Brasil).
  */
-export function loadCert(pfxBase64: string, password: string): CertInfo {
+export function loadCert(pfxBase64: string, encryptedPassword: string): CertInfo {
+  const password = decryptCertificatePassword(encryptedPassword);
   const pfxBuffer = Buffer.from(pfxBase64, "base64");
   try {
     return loadCertViaForge(pfxBuffer, password);
@@ -400,18 +402,16 @@ export async function consultarLoteEventos(
 
   const cleanCnpj = cnpj.replace(/\D/g, "");
 
-  // Namespace matches the versioned WCF service contract (v1_0_0), same as
-  // the envio contract pattern — the new WsConsultarLoteEventos.svc URL is
-  // a routing alias; the underlying contract namespace has not changed.
+  // Namespace must match the versioned prefix used by CONSULTA_SOAP_ACTION.
   const soapBody = `<?xml version="1.0" encoding="UTF-8"?>
 <soapenv:Envelope
   xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/consulta/v1_0_0/">
+  xmlns:v1="http://www.esocial.gov.br/servicos/empregador/lote/eventos/envio/consulta/retornoProcessamento/v1_1_0/">
   <soapenv:Header/>
   <soapenv:Body>
     <v1:ConsultarLoteEventos>
       <v1:consultarLoteEventosWsInput>
-         <eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/consulta/retornoProcessamento/v1_01_00">
+         <eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/consulta/retornoProcessamento/v1_0_0">
            <consultaLoteEventos>
              <protocoloEnvio>${protocolo}</protocoloEnvio>
            </consultaLoteEventos>
