@@ -14,7 +14,7 @@ import { SignedXml } from "xml-crypto";
 export const ESOCIAL_ENDPOINTS = {
   envio: {
     producao:
-      "https://webservices.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
+      "https://webservices.envio.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
     homologacao:
       "https://webservices.producaorestrita.esocial.gov.br/servicos/empregador/enviarloteeventos/WsEnviarLoteEventos.svc",
   },
