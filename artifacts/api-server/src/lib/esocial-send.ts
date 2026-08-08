@@ -175,10 +175,14 @@ function signEventXml(innerEventXml: string, certInfo: CertInfo): string {
     .replace(/-----END CERTIFICATE-----/g, "")
     .replace(/\n/g, "");
 
+  // The eSocial XSD accepts the original XML canonicalization algorithm.
+  // The exclusive canonicalization variant is rejected by the webservice
+  // in CanonicalizationMethod, even though xml-crypto supports it.
+  const xmlCanonicalization = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
   const sig = new SignedXml({
     privateKey: certInfo.privateKeyPem,
     signatureAlgorithm: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
-    canonicalizationAlgorithm: "http://www.w3.org/2001/10/xml-exc-c14n#",
+    canonicalizationAlgorithm: xmlCanonicalization,
   });
 
   sig.getKeyInfoContent = () =>
@@ -188,7 +192,7 @@ function signEventXml(innerEventXml: string, certInfo: CertInfo): string {
     xpath: `//*[@Id='${eventId}']`,
     transforms: [
       "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
-      "http://www.w3.org/2001/10/xml-exc-c14n#",
+      xmlCanonicalization,
     ],
     digestAlgorithm: "http://www.w3.org/2001/04/xmlenc#sha256",
     uri: `#${eventId}`,
