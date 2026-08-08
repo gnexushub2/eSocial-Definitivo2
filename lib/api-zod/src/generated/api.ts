@@ -796,6 +796,23 @@ export const GetTransmissionResponse = zod.object({
   consultaStatus: zod.string().nullish(),
   consultaAt: zod.string().nullish(),
   consultaResponse: zod.string().nullish(),
+  consultaEventos: zod
+    .array(
+      zod.object({
+        id: zod.string().nullish(),
+        cdResposta: zod.string().nullish(),
+        descricao: zod.string().nullish(),
+        ocorrencias: zod.array(
+          zod.object({
+            tipo: zod.string().nullish(),
+            codigo: zod.string().nullish(),
+            descricao: zod.string(),
+          }),
+        ),
+      }),
+    )
+    .optional()
+    .describe("Resultado individual de cada evento dentro do lote"),
   createdAt: zod.string(),
   sentAt: zod.string().nullish(),
   finalizedBy: zod
@@ -940,6 +957,23 @@ export const ConsultarTransmissionResponse = zod.object({
     .string()
     .nullish()
     .describe("Resposta bruta do webservice eSocial"),
+  consultaEventos: zod
+    .array(
+      zod.object({
+        id: zod.string().nullish(),
+        cdResposta: zod.string().nullish(),
+        descricao: zod.string().nullish(),
+        ocorrencias: zod.array(
+          zod.object({
+            tipo: zod.string().nullish(),
+            codigo: zod.string().nullish(),
+            descricao: zod.string(),
+          }),
+        ),
+      }),
+    )
+    .optional()
+    .describe("Resultado individual de cada evento dentro do lote"),
 });
 
 /**

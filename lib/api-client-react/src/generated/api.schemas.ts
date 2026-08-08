@@ -106,6 +106,24 @@ export interface ImportResult {
   employees?: Employee[];
 }
 
+export interface ConsultaOcorrencia {
+  /** @nullable */
+  tipo?: string | null;
+  /** @nullable */
+  codigo?: string | null;
+  descricao: string;
+}
+
+export interface ConsultaEvento {
+  /** @nullable */
+  id?: string | null;
+  /** @nullable */
+  cdResposta?: string | null;
+  /** @nullable */
+  descricao?: string | null;
+  ocorrencias: ConsultaOcorrencia[];
+}
+
 export interface ConsultaResult {
   transmissionId: number;
   /** pendente, processado, rejeitado, erro */
@@ -117,6 +135,8 @@ export interface ConsultaResult {
    * @nullable
    */
   consultaResponse?: string | null;
+  /** Resultado individual de cada evento dentro do lote */
+  consultaEventos?: ConsultaEvento[];
 }
 
 export interface Transmission {
@@ -229,6 +249,8 @@ export interface TransmissionDetail {
   consultaAt?: string | null;
   /** @nullable */
   consultaResponse?: string | null;
+  /** Resultado individual de cada evento dentro do lote */
+  consultaEventos?: ConsultaEvento[];
   createdAt: string;
   /** @nullable */
   sentAt?: string | null;

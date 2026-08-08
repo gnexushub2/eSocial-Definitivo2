@@ -3,6 +3,8 @@ import { cn } from "@/lib/utils";
 const statusConfig: Record<string, { label: string; className: string }> = {
   sent: { label: "Lote recebido", className: "bg-green-100 text-green-800 border-green-200" },
   enviado: { label: "Lote recebido", className: "bg-green-100 text-green-800 border-green-200" },
+  processado: { label: "Processado", className: "bg-green-100 text-green-800 border-green-200" },
+  rejeitado: { label: "Rejeitado", className: "bg-red-100 text-red-800 border-red-200" },
   error: { label: "Erro", className: "bg-red-100 text-red-800 border-red-200" },
   erro: { label: "Erro", className: "bg-red-100 text-red-800 border-red-200" },
   pending: { label: "Pendente", className: "bg-amber-100 text-amber-800 border-amber-200" },

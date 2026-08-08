@@ -195,8 +195,10 @@ function signEventXml(innerEventXml: string, certInfo: CertInfo): string {
     isEmptyUri: false,
   });
 
+  // eSocial expects Signature as a child of the event <eSocial> root,
+  // after <evtProcTrab>/<evtContProc>, not inside the event payload element.
   sig.computeSignature(innerEventXml, {
-    location: { reference: `//*[@Id='${eventId}']`, action: "append" },
+    location: { reference: "/*", action: "append" },
   });
 
   return sig.getSignedXml();
@@ -299,6 +301,24 @@ export interface EnvioResult {
   response: string;
 }
 
+export interface ConsultaOcorrencia {
+  tipo: string | null;
+  codigo: string | null;
+  descricao: string;
+}
+
+export interface ConsultaEvento {
+  id: string | null;
+  cdResposta: string | null;
+  descricao: string | null;
+  ocorrencias: ConsultaOcorrencia[];
+}
+
+export interface ParsedConsultaResponse {
+  loteCdResposta: string | null;
+  eventos: ConsultaEvento[];
+}
+
 function readXmlTag(xml: string, tagName: string): string | null {
   const escapedTagName = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = xml.match(
@@ -309,6 +329,51 @@ function readXmlTag(xml: string, tagName: string): string | null {
   );
   const value = match?.[1]?.trim();
   return value || null;
+}
+
+function decodeXmlEntities(value: string): string {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function readXmlAttribute(xml: string, attributeName: string): string | null {
+  const match = xml.match(
+    new RegExp(`\\b${attributeName}="([^"]*)"`, "i"),
+  );
+  return match?.[1] ?? null;
+}
+
+function readXmlBlocks(xml: string, tagName: string): string[] {
+  const escapedTagName = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...xml.matchAll(
+    new RegExp(`<(?:[\\w.-]+:)?${escapedTagName}\\b[^>]*>[\\s\\S]*?</(?:[\\w.-]+:)?${escapedTagName}>`, "gi"),
+  )].map((match) => match[0]);
+}
+
+export function parseConsultaResponse(response: string): ParsedConsultaResponse {
+  const eventos = readXmlBlocks(response, "evento").map((eventoXml) => {
+    const ocorrencias = readXmlBlocks(eventoXml, "ocorrencia").map((ocorrenciaXml) => ({
+      tipo: readXmlTag(ocorrenciaXml, "tipo"),
+      codigo: readXmlTag(ocorrenciaXml, "codigo"),
+      descricao: decodeXmlEntities(readXmlTag(ocorrenciaXml, "descricao") ?? ""),
+    }));
+
+    return {
+      id: readXmlAttribute(eventoXml, "Id"),
+      cdResposta: readXmlTag(eventoXml, "cdResposta"),
+      descricao: decodeXmlEntities(readXmlTag(eventoXml, "descResposta") ?? ""),
+      ocorrencias,
+    };
+  });
+
+  return {
+    loteCdResposta: readXmlTag(response, "cdResposta"),
+    eventos,
+  };
 }
 
 /**
@@ -384,6 +449,7 @@ export interface ConsultaResult {
   status: "pendente" | "processado" | "rejeitado" | "erro";
   cdResposta: string | null;
   response: string;
+  eventos: ConsultaEvento[];
 }
 
 /**
@@ -428,18 +494,18 @@ export async function consultarLoteEventos(
     certInfo,
   );
 
-  const cdResposta = readXmlTag(response, "cdResposta");
+  const parsed = parseConsultaResponse(response);
+  const cdResposta = parsed.loteCdResposta;
 
-  let status: ConsultaResult["status"];
-  if (cdResposta === "101") {
-    status = "pendente";
-  } else if (cdResposta === "201" || cdResposta === "202") {
-    status = "processado";
-  } else if (cdResposta && (cdResposta.startsWith("3") || cdResposta.startsWith("4") || cdResposta.startsWith("5"))) {
-    status = "rejeitado";
-  } else {
-    status = "pendente";
-  }
+  // The lote-level response only confirms reception/processing of the
+  // envelope. Escrituração success is determined by every individual event.
+  // Any event code other than 201 is a rejection and must never be shown as
+  // processado, even when the lote itself has cdResposta 201.
+  const hasRejectedEvent = parsed.eventos.some((evento) => evento.cdResposta !== "201");
+  const status: ConsultaResult["status"] =
+    parsed.eventos.length > 0
+      ? (hasRejectedEvent ? "rejeitado" : "processado")
+      : "pendente";
 
-  return { status, cdResposta, response };
+  return { status, cdResposta, response, eventos: parsed.eventos };
 }

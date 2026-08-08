@@ -282,7 +282,9 @@ export function generateS2500Xml(
   const procEmi   = s2500?.procEmi ?? "1";
   const verProc   = s2500?.verProc ?? "1.0";
   const tpInscEmp = s2500?.tpInscEmpregador ?? "1";
-  const nrProcTrab = s2500?.nrProc ?? "";
+  // TS_nrProcTrab accepts digits only. Keep the user's formatted process
+  // number in the form, but emit only digits in the eSocial XML.
+  const nrProcTrab = cleanIdentifier(s2500?.nrProc ?? "");
   const origem     = origemCode(s2500?.origemCode ?? s2500?.origem);
   const origNum    = parseInt(origem, 10);
   // Transmissor: procurador (CPF, tpInsc=2) ou empregador (CNPJ, tpInsc=tpInscEmp)
@@ -551,7 +553,8 @@ export function generateS2501Xml(
   const tpAmb      = transmission.ambiente === "producao" ? "1" : "2";
   const indRetif   = (s2501?.indRetif === "Retificação" || s2501?.indRetif === "2") ? "2" : "1";
   const nrRec      = s2501?.nrRec ?? "";
-  const nrProcTrab = s2501?.nrProc ?? "";
+  // TS_nrProcTrab accepts digits only in S-2501 as well.
+  const nrProcTrab = cleanIdentifier(s2501?.nrProc ?? "");
   const perApurPgto = toMonthRef(s2501?.dtPgto ?? new Date().toISOString().slice(0, 7));
   const procEmi    = s2501?.procEmi ?? "1";
   const verProc    = s2501?.verProc ?? "1.0";

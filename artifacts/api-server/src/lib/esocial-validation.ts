@@ -334,6 +334,16 @@ export async function validateS2500Fields(
   const nrProc = valueOf(raw?.nrProc, processForm?.numeroProcesso);
   if (!nrProc || nrProc.trim().length < 5) {
     add(errors, "Número do processo (nrProcTrab)", "Número do processo trabalhista ausente ou muito curto.", "Informe o número do processo ou da conciliação.");
+  } else {
+    const nrProcSemFormatacao = nrProc.replace(/[.\-\/\s]/g, "");
+    if (!/^\d+$/.test(nrProcSemFormatacao)) {
+      add(
+        errors,
+        "Número do processo (nrProcTrab)",
+        "O número do processo deve conter somente dígitos e a formatação usual (pontos, hífens, barras ou espaços).",
+        "Remova letras e outros caracteres do número do processo.",
+      );
+    }
   }
 
   const dateValues: Array<[string, string, boolean?]> = [
@@ -453,6 +463,16 @@ export async function validateS2501Fields(
   const nrProc = valueOf(raw?.nrProc, processForm?.numeroProcesso);
   if (!nrProc || nrProc.trim().length < 5) {
     add(errors, "Número do processo (nrProcTrab)", "Número do processo trabalhista ausente ou muito curto.", "Informe o número do processo ou da conciliação.");
+  } else {
+    const nrProcSemFormatacao = nrProc.replace(/[.\-\/\s]/g, "");
+    if (!/^\d+$/.test(nrProcSemFormatacao)) {
+      add(
+        errors,
+        "Número do processo (nrProcTrab)",
+        "O número do processo deve conter somente dígitos e a formatação usual (pontos, hífens, barras ou espaços).",
+        "Remova letras e outros caracteres do número do processo.",
+      );
+    }
   }
   validateMonth(errors, "Mês de pagamento (perApurPgto)", valueOf(raw?.dtPgto, ""));
   const cpf = valueOf(raw?.cpfTrab, employees[0]?.cpf ?? processForm?.cpfReclamante);

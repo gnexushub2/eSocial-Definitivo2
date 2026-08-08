@@ -316,6 +316,7 @@ export default function Transmissoes() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {sorted.map((tx) => {
+                      const statusToDisplay = tx.consultaStatus ?? tx.status;
                       const canRetificar =
                         tx.status === "sent" ||
                         tx.status === "xml_generated" ||
@@ -342,7 +343,7 @@ export default function Transmissoes() {
                             {tx.ambiente}
                           </td>
                           <td className="px-6 py-3">
-                            <StatusBadge status={tx.status} />
+                            <StatusBadge status={statusToDisplay} />
                           </td>
                           <td className="px-6 py-3 text-muted-foreground text-center">
                             {tx.employeeCount}
@@ -517,7 +518,7 @@ export default function Transmissoes() {
                             </span>
                           </td>
                           <td className="px-5 py-3">
-                            <StatusBadge status={tx.status} />
+                            <StatusBadge status={tx.consultaStatus ?? tx.status} />
                           </td>
                           <td className="px-5 py-3">
                             <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>

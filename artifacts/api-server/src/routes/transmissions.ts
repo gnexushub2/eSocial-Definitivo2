@@ -18,6 +18,7 @@ import {
   signLoteXml,
   enviarLoteEventos,
   consultarLoteEventos,
+  parseConsultaResponse,
   isEsocialTransportError,
 } from "../lib/esocial-send.js";
 import type { Employee } from "@workspace/db";
@@ -68,6 +69,23 @@ function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
   }
   const s2500 = emissionData.s2500;
   const s2501 = emissionData.s2501;
+  let consultaEventos: ReturnType<typeof parseConsultaResponse>["eventos"] = [];
+  let consultaStatus = t.consultaStatus ?? null;
+  if (t.consultaResponse) {
+    try {
+      const parsedConsulta = parseConsultaResponse(t.consultaResponse);
+      consultaEventos = parsedConsulta.eventos;
+      // Recompute legacy records too: older rows may have been marked
+      // "processado" from the lote envelope even when an event was rejected.
+      if (consultaEventos.length > 0) {
+        consultaStatus = consultaEventos.every((evento) => evento.cdResposta === "201")
+          ? "processado"
+          : "rejeitado";
+      }
+    } catch {
+      // A transport error is stored in consultaResponse as text, not XML.
+    }
+  }
 
   return {
     id: t.id,
@@ -78,8 +96,9 @@ function formatTransmission(t: typeof transmissionsTable.$inferSelect) {
     employeeCount: t.employeeCount,
     protocoloEsocial: t.protocoloEsocial ?? null,
     errorMessage: t.errorMessage ?? null,
-    consultaStatus: t.consultaStatus ?? null,
+    consultaStatus,
     consultaAt: t.consultaAt ? t.consultaAt.toISOString() : null,
+    consultaEventos,
     formId: t.formId ?? null,
     createdAt: t.createdAt.toISOString(),
     sentAt: t.sentAt ? t.sentAt.toISOString() : null,
@@ -1212,6 +1231,7 @@ router.post("/transmissions/:id/consultar", async (req, res): Promise<void> => {
       consultaStatus: result.status,
       consultaAt: now.toISOString(),
       consultaResponse: result.response,
+      consultaEventos: result.eventos,
     });
   } catch (err) {
     const errMsg = String(err);

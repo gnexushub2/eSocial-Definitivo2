@@ -5,6 +5,7 @@
  * eSocial S-2500/S-2501 automation API
  * OpenAPI spec version: 0.1.0
  */
+import type { ConsultaEvento } from "./consultaEvento";
 
 export interface ConsultaResult {
   transmissionId: number;
@@ -17,4 +18,6 @@ export interface ConsultaResult {
    * @nullable
    */
   consultaResponse?: string | null;
+  /** Resultado individual de cada evento dentro do lote */
+  consultaEventos?: ConsultaEvento[];
 }

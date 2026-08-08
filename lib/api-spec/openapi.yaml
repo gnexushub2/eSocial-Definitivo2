@@ -647,6 +647,37 @@ components:
         consultaResponse:
           type: ["string", "null"]
           description: "Resposta bruta do webservice eSocial"
+        consultaEventos:
+          type: array
+          description: "Resultado individual de cada evento dentro do lote"
+          items:
+            $ref: "#/components/schemas/ConsultaEvento"
+
+    ConsultaEvento:
+      type: object
+      required: [ocorrencias]
+      properties:
+        id:
+          type: ["string", "null"]
+        cdResposta:
+          type: ["string", "null"]
+        descricao:
+          type: ["string", "null"]
+        ocorrencias:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsultaOcorrencia"
+
+    ConsultaOcorrencia:
+      type: object
+      required: [descricao]
+      properties:
+        tipo:
+          type: ["string", "null"]
+        codigo:
+          type: ["string", "null"]
+        descricao:
+          type: string
 
     Transmission:
       type: object
@@ -792,6 +823,11 @@ components:
           type: ["string", "null"]
         consultaResponse:
           type: ["string", "null"]
+        consultaEventos:
+          type: array
+          description: "Resultado individual de cada evento dentro do lote"
+          items:
+            $ref: "#/components/schemas/ConsultaEvento"
         createdAt:
           type: string
         sentAt:

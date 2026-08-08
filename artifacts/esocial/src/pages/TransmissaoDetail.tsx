@@ -20,7 +20,7 @@ import {
   type TransmissionDetail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RotateCcw, Copy, Check, Download, FileJson, Search, RefreshCw, FileEdit } from "lucide-react";
+import { ArrowLeft, RotateCcw, Copy, Check, Download, FileJson, Search, RefreshCw, FileEdit, CircleCheck, CircleX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 
@@ -597,6 +597,64 @@ export default function TransmissaoDetail() {
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Consultado em</span>
                   <span>{new Date(tx.consultaAt).toLocaleString("pt-BR")}</span>
+                </div>
+              ) : null}
+              {tx.consultaEventos && tx.consultaEventos.length > 0 ? (
+                <div className="space-y-3 pt-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Resultado por evento
+                  </div>
+                  {tx.consultaEventos.map((evento, index) => {
+                    const aprovado = evento.cdResposta === "201";
+                    return (
+                      <div
+                        key={`${evento.id ?? "evento"}-${index}`}
+                        className={`rounded-md border p-3 ${
+                          aprovado
+                            ? "border-green-200 bg-green-50/60 dark:border-green-900 dark:bg-green-950/20"
+                            : "border-destructive/25 bg-destructive/5"
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          {aprovado ? (
+                            <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                          ) : (
+                            <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                              <span>Evento {index + 1}</span>
+                              <span className={aprovado ? "text-green-700 dark:text-green-400" : "text-destructive"}>
+                                cdResposta {evento.cdResposta ?? "não informado"}
+                              </span>
+                            </div>
+                            {evento.id ? (
+                              <p className="break-all font-mono text-[11px] text-muted-foreground">{evento.id}</p>
+                            ) : null}
+                            {evento.descricao ? (
+                              <p className="text-xs text-foreground/80">{evento.descricao}</p>
+                            ) : null}
+                            {evento.ocorrencias.length > 0 ? (
+                              <div className="space-y-1.5 pt-1">
+                                {evento.ocorrencias.map((ocorrencia, ocorrenciaIndex) => (
+                                  <div
+                                    key={`${ocorrencia.codigo ?? "ocorrencia"}-${ocorrenciaIndex}`}
+                                    className="rounded border border-destructive/15 bg-background/70 px-2.5 py-2 text-xs"
+                                  >
+                                    <div className="font-semibold text-destructive">
+                                      {ocorrencia.codigo ? `Ocorrência ${ocorrencia.codigo}` : "Ocorrência"}
+                                      {ocorrencia.tipo ? ` · ${ocorrencia.tipo}` : ""}
+                                    </div>
+                                    <div className="mt-0.5 text-foreground/80">{ocorrencia.descricao}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
               {tx.consultaResponse ? (
