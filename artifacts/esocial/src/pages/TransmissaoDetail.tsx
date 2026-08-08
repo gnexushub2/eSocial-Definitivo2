@@ -53,7 +53,7 @@ function XmlBlock({ xml }: { xml: string }) {
 function consultaStatusBadge(status: string | null | undefined) {
   if (!status) return null;
   const map: Record<string, { label: string; className: string }> = {
-    processado: { label: "Processado", className: "bg-green-100 text-green-800 border-green-200" },
+    processado: { label: "Escrituração confirmada", className: "bg-green-100 text-green-800 border-green-200" },
     pendente: { label: "Pendente/Aguardando", className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
     rejeitado: { label: "Rejeitado", className: "bg-red-100 text-red-800 border-red-200" },
     erro: { label: "Erro na Consulta", className: "bg-red-100 text-red-800 border-red-200" },
@@ -104,11 +104,11 @@ export default function TransmissaoDetail() {
         qc.invalidateQueries({ queryKey: getListTransmissionsQueryKey() });
         const label =
           data.consultaStatus === "processado"
-            ? "Processado com sucesso pelo eSocial"
+            ? "Escrituração confirmada pelo eSocial"
             : data.consultaStatus === "pendente"
             ? "Lote ainda aguardando processamento"
             : data.consultaStatus === "rejeitado"
-            ? "Lote rejeitado pelo eSocial"
+            ? "Evento rejeitado pelo eSocial; nenhuma escrituração foi confirmada"
             : "Consulta concluída";
         toast({ title: label });
       },
